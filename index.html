@@ -1,0 +1,2988 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>疑心暗鬼の扉</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;700;900&family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #070709;
+            --panel-bg: #100f15;
+            --border-color: #2b2933;
+            --accent-red: #8a1c1c;
+            --accent-red-glow: #e02b2b;
+            --accent-gold: #c9a34e;
+            --accent-blue: #4a7c9b;
+            --text-main: #dcd8d0;
+            --text-dim: #827e78;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100dvh;
+            background-color: #020203;
+            color: var(--text-main);
+            font-family: 'Noto Serif JP', 'Shippori Mincho', serif;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* スマホ縦画面（9:16ポートレート, max-width: 480px, 100dvh） */
+        #game-wrapper {
+            position: relative;
+            width: 100%;
+            height: 100dvh;
+            max-width: 480px;
+            background-color: var(--bg-dark);
+            border-left: 1px solid #1e1d24;
+            border-right: 1px solid #1e1d24;
+            box-shadow: 0 0 50px rgba(0, 0, 0, 0.95), 0 0 20px rgba(138, 28, 28, 0.15);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* 走査線＆フィルムビネット */
+        .crt-overlay {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.22) 50%),
+                        radial-gradient(circle, transparent 58%, rgba(0, 0, 0, 0.72) 100%);
+            background-size: 100% 4px, 100% 100%;
+            pointer-events: none;
+            z-index: 40;
+        }
+
+        /* 心拍脈動レッドビネット */
+        #panic-vignette {
+            position: absolute;
+            inset: 0;
+            box-shadow: inset 0 0 65px rgba(190, 18, 18, 0.75);
+            pointer-events: none;
+            opacity: 0;
+            z-index: 38;
+            transition: opacity 0.15s ease-out;
+        }
+
+        /* 2段構成 上部HUD */
+        #hud {
+            display: flex;
+            flex-direction: column;
+            padding: 6px 10px;
+            background: linear-gradient(180deg, #16151c 0%, #0b0a0e 100%);
+            border-bottom: 1px solid var(--border-color);
+            z-index: 20;
+            gap: 5px;
+            flex-shrink: 0;
+        }
+
+        .hud-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+        }
+
+        .hud-left, .hud-right {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .hud-door {
+            font-size: 0.92rem;
+            font-weight: 800;
+            letter-spacing: 0.05em;
+            color: var(--text-main);
+        }
+
+        .hud-door span {
+            color: var(--accent-gold);
+        }
+
+        .hud-pill {
+            font-size: 0.72rem;
+            padding: 2px 6px;
+            border-radius: 5px;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            background: rgba(0, 0, 0, 0.45);
+            border: 1px solid #2c2936;
+        }
+
+        .hud-kills {
+            color: #d68b8b;
+            border-color: rgba(138, 28, 28, 0.45);
+        }
+
+        .hud-treasure {
+            color: #ebd07c;
+            border-color: rgba(201, 163, 78, 0.45);
+            cursor: pointer;
+        }
+
+        .hud-bpm {
+            color: #e87d7d;
+            font-weight: 700;
+        }
+
+        .hud-bpm.high {
+            color: #ff3b3b;
+            border-color: rgba(255, 59, 59, 0.6);
+            text-shadow: 0 0 6px rgba(255, 59, 59, 0.6);
+        }
+
+        /* バッテリーゲージ */
+        .battery-box {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 0.72rem;
+            color: #9ed4b5;
+            background: rgba(0, 0, 0, 0.45);
+            border: 1px solid #2c2936;
+            padding: 2px 6px;
+            border-radius: 5px;
+        }
+
+        .battery-bar-bg {
+            width: 38px;
+            height: 8px;
+            background: #1a1921;
+            border: 1px solid #484554;
+            border-radius: 2px;
+            overflow: hidden;
+        }
+
+        .battery-bar-fill {
+            height: 100%;
+            width: 100%;
+            background: #52c482;
+            transition: width 0.3s ease, background-color 0.3s ease;
+        }
+
+        /* 弾薬インジケーター（最大4発） */
+        #ammo-display {
+            display: flex;
+            align-items: center;
+            gap: 3px;
+            background: rgba(0, 0, 0, 0.55);
+            padding: 3px 6px;
+            border-radius: 6px;
+            border: 1px solid #2b2833;
+        }
+
+        .bullet-icon {
+            width: 8px;
+            height: 17px;
+            transition: all 0.25s ease;
+        }
+
+        .bullet-icon.empty {
+            opacity: 0.18;
+            filter: grayscale(100%);
+        }
+
+        /* HUDアイコンボタン */
+        .hud-icon-btn {
+            background: #1b1a22;
+            border: 1px solid #383542;
+            color: var(--text-main);
+            height: 28px;
+            padding: 0 7px;
+            border-radius: 6px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 4px;
+            font-family: inherit;
+            font-size: 0.7rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .hud-icon-btn.hint-btn {
+            border-color: #6b5628;
+            color: #e6c675;
+            background: linear-gradient(180deg, #262014 0%, #16120b 100%);
+        }
+
+        .hud-icon-btn:active {
+            transform: scale(0.93);
+        }
+
+        /* メインキャンバスエリア */
+        #canvas-container {
+            position: relative;
+            flex: 1;
+            width: 100%;
+            overflow: hidden;
+            background-color: #050507;
+            touch-action: none;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* キャンバス上部：扉タイプバッジ＆アイテムスロットバー */
+        #door-type-badge {
+            position: absolute;
+            top: 8px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(12, 11, 16, 0.82);
+            border: 1px solid #383442;
+            padding: 3px 10px;
+            border-radius: 99px;
+            font-size: 0.72rem;
+            color: #c4bfb6;
+            letter-spacing: 0.08em;
+            pointer-events: none;
+            z-index: 12;
+            white-space: nowrap;
+        }
+
+        /* チュートリアル案内バナー */
+        #tutorial-banner {
+            position: absolute;
+            top: 38px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 92%;
+            background: rgba(24, 20, 12, 0.92);
+            border: 1px solid #8a6d32;
+            border-radius: 8px;
+            padding: 7px 10px;
+            font-size: 0.75rem;
+            line-height: 1.45;
+            color: #f2dfb3;
+            text-align: center;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.85);
+            pointer-events: none;
+            z-index: 14;
+            transition: opacity 0.25s ease;
+        }
+
+        #item-slots-bar {
+            position: absolute;
+            bottom: 8px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 6px;
+            z-index: 16;
+            width: 94%;
+            justify-content: center;
+        }
+
+        .item-slot-btn {
+            flex: 1;
+            max-width: 140px;
+            background: rgba(18, 17, 25, 0.88);
+            border: 1px solid #4a4559;
+            border-radius: 8px;
+            padding: 5px 6px;
+            color: #ebe6dc;
+            font-family: inherit;
+            font-size: 0.72rem;
+            font-weight: 700;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            cursor: pointer;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(2px);
+        }
+
+        .item-slot-btn.passive-charm {
+            border-color: #6b8cae;
+            background: rgba(16, 26, 36, 0.88);
+            color: #b8dcff;
+            cursor: default;
+        }
+
+        .item-slot-btn:active:not(.passive-charm) {
+            transform: scale(0.95);
+        }
+
+        .item-slot-sub {
+            font-size: 0.62rem;
+            font-weight: 400;
+            color: #9e9990;
+        }
+
+        /* フラッシュ演出用オーバーレイ */
+        #flash-overlay {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            opacity: 0;
+            z-index: 15;
+            transition: opacity 0.12s ease-out;
+        }
+
+        /* テキストログ表示ボックス */
+        #message-box {
+            position: relative;
+            height: 88px;
+            flex-shrink: 0;
+            background: linear-gradient(180deg, #0d0c11 0%, #14131a 100%);
+            border-top: 1px solid var(--border-color);
+            border-bottom: 1px solid var(--border-color);
+            padding: 8px 12px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            z-index: 20;
+        }
+
+        #message-text {
+            font-size: 0.86rem;
+            line-height: 1.46;
+            color: #e6e2da;
+            letter-spacing: 0.02em;
+            min-height: 2.8em;
+        }
+
+        .msg-alert {
+            color: #ff6e6e !important;
+            text-shadow: 0 0 8px rgba(217, 38, 38, 0.45);
+        }
+
+        .msg-good {
+            color: #e8c670 !important;
+        }
+
+        .msg-calm {
+            color: #8fc1e3 !important;
+        }
+
+        /* 下部操作パネル */
+        #controls-area {
+            padding: 8px 10px 10px;
+            background-color: #0b0a0e;
+            z-index: 20;
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+        }
+
+        .btn-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 7px;
+        }
+
+        .btn-single-col {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 7px;
+        }
+
+        .action-btn {
+            position: relative;
+            background: linear-gradient(180deg, #1e1c26 0%, #121117 100%);
+            border: 1px solid #3a3645;
+            border-radius: 9px;
+            color: var(--text-main);
+            font-family: inherit;
+            font-size: 0.9rem;
+            font-weight: 700;
+            padding: 8px 6px;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 1px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+            transition: all 0.12s ease;
+            min-height: 49px;
+        }
+
+        .action-btn:hover:not(:disabled) {
+            border-color: #605a70;
+            background: linear-gradient(180deg, #272430 0%, #17161e 100%);
+        }
+
+        .action-btn:active:not(:disabled) {
+            transform: translateY(2px) scale(0.98);
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+        }
+
+        .action-btn:disabled {
+            opacity: 0.36;
+            cursor: not-allowed;
+        }
+
+        .action-btn .sub-label {
+            font-size: 0.65rem;
+            font-weight: 400;
+            color: var(--text-dim);
+        }
+
+        .btn-shoot {
+            border-color: #5e2222;
+            background: linear-gradient(180deg, #2d1417 0%, #170a0c 100%);
+        }
+
+        .btn-shoot:hover:not(:disabled) {
+            border-color: #962f2f;
+            background: linear-gradient(180deg, #3b191d 0%, #210e11 100%);
+        }
+
+        .btn-shoot .btn-title {
+            color: #f28585;
+        }
+
+        .btn-gold {
+            border-color: #6e5826;
+            background: linear-gradient(180deg, #2b2313 0%, #171209 100%);
+        }
+
+        .btn-gold .btn-title {
+            color: #ebd07c;
+        }
+
+        /* 引き返す（独立ボタン） */
+        .btn-retreat {
+            width: 100%;
+            min-height: 40px;
+            padding: 7px 12px;
+            border-radius: 8px;
+            border: 1px solid #2e4352;
+            background: linear-gradient(180deg, #131c24 0%, #0b1117 100%);
+            color: #9bc4de;
+            font-family: inherit;
+            font-size: 0.82rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5);
+            transition: all 0.12s ease;
+        }
+
+        .btn-retreat:hover:not(:disabled) {
+            border-color: #4b6d85;
+            background: linear-gradient(180deg, #182530 0%, #0f171f 100%);
+        }
+
+        .btn-retreat:active:not(:disabled) {
+            transform: translateY(1px) scale(0.99);
+        }
+
+        .btn-retreat:disabled {
+            opacity: 0.35;
+            cursor: not-allowed;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* オーバーレイ画面共通 */
+        .screen-overlay {
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at center, rgba(16, 15, 22, 0.97) 0%, rgba(5, 5, 7, 0.99) 100%);
+            z-index: 30;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 18px;
+            text-align: center;
+            overflow-y: auto;
+        }
+
+        .modal-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(3, 3, 5, 0.88);
+            backdrop-filter: blur(4px);
+            z-index: 35;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+        }
+
+        .modal-card {
+            width: 100%;
+            max-height: 86dvh;
+            overflow-y: auto;
+            background: #131219;
+            border: 1px solid #3c3847;
+            border-radius: 14px;
+            padding: 16px 14px;
+            box-shadow: 0 12px 36px rgba(0, 0, 0, 0.9);
+            text-align: left;
+        }
+
+        .modal-title {
+            font-size: 1.08rem;
+            font-weight: 800;
+            color: var(--accent-gold);
+            border-bottom: 1px solid #2e2b38;
+            padding-bottom: 8px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .rule-block {
+            background: rgba(0, 0, 0, 0.35);
+            border-left: 3px solid var(--accent-red-glow);
+            padding: 9px 11px;
+            border-radius: 0 8px 8px 0;
+            margin-bottom: 10px;
+            font-size: 0.8rem;
+            line-height: 1.55;
+        }
+
+        .rule-block.gold-border {
+            border-left-color: var(--accent-gold);
+        }
+
+        .rule-block.blue-border {
+            border-left-color: var(--accent-blue);
+        }
+
+        .rule-block h4 {
+            color: #f0ece1;
+            font-size: 0.86rem;
+            margin-bottom: 3px;
+        }
+
+        .title-logo {
+            font-size: 2.25rem;
+            font-weight: 900;
+            letter-spacing: 0.16em;
+            color: #ebe5d8;
+            text-shadow: 0 0 24px rgba(180, 30, 30, 0.7), 0 4px 12px #000;
+            margin-bottom: 44px;
+        }
+
+        .primary-btn {
+            width: 100%;
+            max-width: 280px;
+            padding: 13px 20px;
+            font-family: inherit;
+            font-size: 1rem;
+            font-weight: 800;
+            letter-spacing: 0.12em;
+            color: #fff;
+            background: linear-gradient(180deg, #7d1919 0%, #470c0c 100%);
+            border: 1px solid #b82e2e;
+            border-radius: 11px;
+            cursor: pointer;
+            box-shadow: 0 6px 20px rgba(138, 28, 28, 0.45);
+            transition: all 0.15s;
+        }
+
+        .primary-btn:active {
+            transform: scale(0.96);
+        }
+
+        .secondary-btn {
+            width: 100%;
+            padding: 10px 14px;
+            font-family: inherit;
+            font-size: 0.86rem;
+            font-weight: 700;
+            color: var(--text-main);
+            background: #23212c;
+            border: 1px solid #423e52;
+            border-radius: 9px;
+            cursor: pointer;
+            text-align: center;
+        }
+
+        .confirm-btn-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 14px;
+        }
+
+        .btn-confirm-retreat {
+            padding: 11px;
+            font-family: inherit;
+            font-size: 0.86rem;
+            font-weight: 700;
+            color: #fff;
+            background: linear-gradient(180deg, #275370 0%, #163245 100%);
+            border: 1px solid #4885ad;
+            border-radius: 9px;
+            cursor: pointer;
+        }
+
+        /* リザルト画面 */
+        .result-title {
+            font-size: 1.8rem;
+            font-weight: 900;
+            letter-spacing: 0.1em;
+            margin-bottom: 4px;
+        }
+
+        .result-gameover {
+            color: #e02b2b;
+            text-shadow: 0 0 18px rgba(224, 43, 43, 0.65);
+        }
+
+        .result-survived {
+            color: #8fc1e3;
+            text-shadow: 0 0 18px rgba(143, 193, 227, 0.55);
+        }
+
+        .result-desc {
+            font-size: 0.82rem;
+            color: #b8b3ab;
+            margin-bottom: 12px;
+            line-height: 1.45;
+        }
+
+        .stats-box {
+            width: 100%;
+            background: rgba(18, 17, 24, 0.92);
+            border: 1px solid #322f3d;
+            border-radius: 12px;
+            padding: 10px 14px;
+            margin-bottom: 14px;
+        }
+
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 0;
+            border-bottom: 1px dashed #292633;
+            font-size: 0.83rem;
+        }
+
+        .stat-row:last-child {
+            border-bottom: none;
+            padding-top: 8px;
+            align-items: center;
+        }
+
+        .treasure-list-box {
+            width: 100%;
+            max-height: 92px;
+            overflow-y: auto;
+            background: rgba(10, 10, 14, 0.7);
+            border: 1px solid #2b2836;
+            border-radius: 8px;
+            padding: 6px 10px;
+            margin-bottom: 12px;
+            text-align: left;
+            font-size: 0.76rem;
+        }
+
+        .treasure-list-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 2px 0;
+            color: #e6c675;
+        }
+
+        .rank-badge {
+            font-size: 1.35rem;
+            font-weight: 900;
+            color: var(--accent-gold);
+            text-shadow: 0 0 12px rgba(201, 163, 78, 0.45);
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-wrapper">
+    <div class="crt-overlay"></div>
+    <div id="panic-vignette"></div>
+
+    <!-- 2段構成 上部HUD -->
+    <header id="hud">
+        <!-- 1段目：扉番号・弾薬・調査メモ・サウンド -->
+        <div class="hud-row">
+            <div class="hud-left">
+                <div class="hud-door">DOOR <span id="hud-door-num">01</span></div>
+                <div class="hud-pill hud-kills" title="撃破した怪異の数">撃破 <span id="hud-kills-num">0</span></div>
+                <div id="btn-view-treasures" class="hud-pill hud-treasure" title="所持中のお宝を確認">
+                    <span>宝</span>
+                    <span id="hud-treasure-val">0 G</span>
+                </div>
+            </div>
+            <div class="hud-right">
+                <div id="ammo-display" title="リボルバー残弾（最大4発）"></div>
+                <button id="btn-open-hint" class="hud-icon-btn hint-btn" title="調査メモを開く">
+                    <span>手記</span>
+                </button>
+                <button id="sound-btn" class="hud-icon-btn" aria-label="サウンド切り替え" title="サウンド ON/OFF">
+                    <svg id="icon-sound-on" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                        <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                    </svg>
+                    <svg id="icon-sound-off" class="hidden" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                        <line x1="23" y1="9" x2="17" y2="15"></line>
+                        <line x1="17" y1="9" x2="23" y2="15"></line>
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- 2段目：懐中電灯バッテリー＆心拍数BPM -->
+        <div class="hud-row">
+            <div class="battery-box" title="懐中電灯バッテリー残量（0%で消灯）">
+                <span>電池</span>
+                <div class="battery-bar-bg">
+                    <div id="battery-bar-fill" class="battery-bar-fill"></div>
+                </div>
+                <span id="hud-battery-text">100%</span>
+            </div>
+
+            <div id="hud-bpm-box" class="hud-pill hud-bpm" title="心拍数（高いほど手元が震える）">
+                <span>♥</span>
+                <span id="hud-bpm-text">75 BPM</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- メイン2D描画キャンバス -->
+    <main id="canvas-container">
+        <canvas id="gameCanvas"></canvas>
+        <div id="door-type-badge">古びた木の扉</div>
+        <div id="tutorial-banner" class="hidden"></div>
+        <div id="item-slots-bar"></div>
+        <div id="flash-overlay"></div>
+    </main>
+
+    <!-- テキストログ表示 -->
+    <section id="message-box">
+        <p id="message-text">湿った石造りの地下廊下。目の前に重厚な扉が立ちはだかっている……。</p>
+    </section>
+
+    <!-- 下部アクション操作パネル -->
+    <footer id="controls-area">
+        <!-- 通常ドア探索時の2×2グリッド -->
+        <div id="door-actions" class="btn-grid">
+            <button id="btn-open" class="action-btn">
+                <span class="btn-title">ドアを開ける</span>
+                <span class="sub-label">先の部屋へ踏み込む</span>
+            </button>
+            <button id="btn-peek" class="action-btn">
+                <span class="btn-title">のぞく</span>
+                <span class="sub-label">鍵穴から視認（電池-3%）</span>
+            </button>
+            <button id="btn-listen" class="action-btn">
+                <span class="btn-title">耳を澄ます</span>
+                <span class="sub-label">向こうの音を聴く</span>
+            </button>
+            <button id="btn-shoot" class="action-btn btn-shoot">
+                <span class="btn-title">銃で撃ち抜く</span>
+                <span class="sub-label">弾を1発消費</span>
+            </button>
+        </div>
+
+        <!-- 宝箱発見時の選択肢 -->
+        <div id="chest-actions" class="btn-grid hidden">
+            <button id="btn-chest-open" class="action-btn btn-gold">
+                <span class="btn-title">宝箱を開ける</span>
+                <span class="sub-label">弾薬・お宝・道具を回収</span>
+            </button>
+            <button id="btn-chest-skip" class="action-btn">
+                <span class="btn-title">先へ進む</span>
+                <span class="sub-label">開けずに次の扉へ</span>
+            </button>
+        </div>
+
+        <!-- 次へ進む単一ボタン -->
+        <div id="next-actions" class="btn-single-col hidden">
+            <button id="btn-next-door" class="action-btn">
+                <span class="btn-title">次の扉へ進む</span>
+                <span class="sub-label">電池を消耗して奥へ</span>
+            </button>
+        </div>
+
+        <!-- 独立ボタン：引き返す（安全に調査を終える） -->
+        <button id="btn-retreat" class="btn-retreat">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M9 14L4 9l5-5"></path>
+                <path d="M20 20v-7a4 4 0 0 0-4-4H4"></path>
+            </svg>
+            <span>引き返す（お宝を持って安全に帰還）</span>
+        </button>
+    </footer>
+
+    <!-- タイトル画面（説明文なし・ロゴと開始ボタンのみ） -->
+    <div id="title-screen" class="screen-overlay">
+        <div class="title-logo">疑心暗鬼の扉</div>
+        <button id="btn-start" class="primary-btn">探索を始める</button>
+    </div>
+
+    <!-- 調査メモモーダル -->
+    <div id="hint-modal" class="modal-overlay hidden">
+        <div class="modal-card">
+            <div class="modal-title">
+                <span>過去の調査員が残した断片手記</span>
+                <span style="font-size:0.72rem; color:#888;">NOTES</span>
+            </div>
+
+            <div class="rule-block">
+                <h4>【手記 #04：連打ノックの警告】</h4>
+                「扉を一度だけ軽く叩くなら奴らは様子を見るが、焦って何度も連続でドンドン叩いたら、内側から扉ごと食い破られた。絶対に叩きすぎるな。」
+            </div>
+
+            <div class="rule-block gold-border">
+                <h4>【手記 #11：4種類の扉と法則の不在】</h4>
+                「鉄扉も、傷だらけの扉も、少し開いた扉もあるが、見た目と危険度は一致しない。無音でも襲われるし、不気味な唸り声がしたのに空部屋だったこともある。」
+            </div>
+
+            <div class="rule-block blue-border">
+                <h4>【手記 #19：お宝と電池の引き際】</h4>
+                「宝箱には銃弾だけでなく高価な遺物や乾電池、鎮静剤、そして一度だけ厄災を退ける『盛り塩』が入っていることがある。欲をかきすぎて電池が切れる前に引き返せ。」
+            </div>
+
+            <button id="btn-close-hint" class="secondary-btn">手記を閉じる</button>
+        </div>
+    </div>
+
+    <!-- 所持お宝確認モーダル -->
+    <div id="treasure-modal" class="modal-overlay hidden">
+        <div class="modal-card">
+            <div class="modal-title">
+                <span>回収済みの遺物・お宝</span>
+                <span id="modal-treasure-total" style="color:#ebd07c;">0 G</span>
+            </div>
+            <div id="modal-treasure-items" style="font-size:0.82rem; color:#ccc; line-height:1.7; margin-bottom:12px;">
+                まだお宝を持っていない。
+            </div>
+            <button id="btn-close-treasure" class="secondary-btn">閉じる</button>
+        </div>
+    </div>
+
+    <!-- 引き返す確認ダイアログ -->
+    <div id="retreat-modal" class="modal-overlay hidden">
+        <div class="modal-card" style="text-align:center;">
+            <div class="modal-title" style="justify-content:center; color:#8fc1e3;">
+                <span>調査を終了して引き返しますか？</span>
+            </div>
+            <p style="font-size:0.84rem; color:#c4bfb6; line-height:1.6;">
+                ここで引き返せば、回収したお宝（合計 <span id="confirm-treasure-val" style="color:#e8c670; font-weight:bold;">0 G</span>）を持って<strong>安全に地上へ生還</strong>できます。<br>
+                （現在の突破扉数：<span id="confirm-doors-count" style="color:#8fc1e3; font-weight:bold;">0</span> 扉）
+            </p>
+            <div class="confirm-btn-row">
+                <button id="btn-cancel-retreat" class="secondary-btn">探索を続ける</button>
+                <button id="btn-confirm-retreat" class="btn-confirm-retreat">地上へ生還する</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- リザルト画面 -->
+    <div id="result-screen" class="screen-overlay hidden">
+        <div id="result-title" class="result-title">SURVIVED</div>
+        <p id="result-desc" class="result-desc">暗闇の廊下から無事に地上へ生還した。</p>
+
+        <div class="stats-box">
+            <div class="stat-row">
+                <span>突破した扉の数</span>
+                <span id="stat-doors">0 扉</span>
+            </div>
+            <div class="stat-row">
+                <span>倒した怪物の数</span>
+                <span id="stat-kills">0 体</span>
+            </div>
+            <div class="stat-row">
+                <span>持ち帰りお宝価値</span>
+                <span id="stat-treasure" style="color:#ebd07c; font-weight:bold;">0 G</span>
+            </div>
+            <div class="stat-row">
+                <span>生還時バッテリー / 残弾</span>
+                <span id="stat-resources">100% / 3発</span>
+            </div>
+            <div class="stat-row">
+                <span>調査評価ランク</span>
+                <span id="stat-rank" class="rank-badge">B ― 生還者</span>
+            </div>
+        </div>
+
+        <div id="result-treasure-list" class="treasure-list-box"></div>
+
+        <button id="btn-retry" class="primary-btn">もう一度調査する</button>
+    </div>
+</div>
+
+<script>
+/**
+ * ============================================================================
+ * Web Audio API プロシージャル・ホラーサウンドエンジン
+ * ============================================================================
+ */
+class HorrorAudio {
+    constructor() {
+        this.ctx = null;
+        this.enabled = true;
+        this.droneGain = null;
+        this.isStarted = false;
+    }
+
+    init() {
+        try {
+            if (!this.ctx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext) this.ctx = new AudioContext();
+            }
+            if (this.ctx && this.ctx.state === 'suspended') {
+                this.ctx.resume();
+            }
+            if (this.ctx && !this.isStarted) {
+                this.startAmbientDrone();
+                this.isStarted = true;
+            }
+        } catch (e) {
+            // AudioContext 制限環境でもゲーム進行を妨げない
+        }
+    }
+
+    toggle() {
+        this.enabled = !this.enabled;
+        if (this.droneGain && this.ctx) {
+            this.droneGain.gain.setTargetAtTime(this.enabled ? 0.055 : 0, this.ctx.currentTime, 0.2);
+        }
+        return this.enabled;
+    }
+
+    startAmbientDrone() {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        this.droneGain = this.ctx.createGain();
+        this.droneGain.gain.setValueAtTime(this.enabled ? 0.055 : 0, now);
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(135, now);
+
+        const osc1 = this.ctx.createOscillator();
+        osc1.type = 'sawtooth';
+        osc1.frequency.setValueAtTime(40, now);
+
+        const osc2 = this.ctx.createOscillator();
+        osc2.type = 'triangle';
+        osc2.frequency.setValueAtTime(41.4, now);
+
+        osc1.connect(filter);
+        osc2.connect(filter);
+        filter.connect(this.droneGain);
+        this.droneGain.connect(this.ctx.destination);
+
+        osc1.start();
+        osc2.start();
+    }
+
+    playHeartbeat(bpm = 80) {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const intensity = Math.min(1, Math.max(0.25, (bpm - 65) / 100));
+        const gap = Math.max(0.14, 0.25 - intensity * 0.1);
+
+        [0, gap].forEach((offset, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(idx === 0 ? 66 : 52, now + offset);
+            osc.frequency.exponentialRampToValueAtTime(26, now + offset + 0.15);
+
+            const peak = (idx === 0 ? 0.34 : 0.24) * intensity;
+            gain.gain.setValueAtTime(0.001, now + offset);
+            gain.gain.linearRampToValueAtTime(peak, now + offset + 0.025);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.17);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + offset);
+            osc.stop(now + offset + 0.19);
+        });
+    }
+
+    playDoorKnock(doorType = 'wood', reactionType = 'normal', isRapid = false) {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+
+        const singleKnock = (time, isMetal, vol) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = isMetal ? 'square' : 'triangle';
+            const startFreq = isMetal ? 260 : 155;
+            const endFreq = isMetal ? 95 : 42;
+            osc.frequency.setValueAtTime(startFreq, time);
+            osc.frequency.exponentialRampToValueAtTime(endFreq, time + 0.11);
+
+            gain.gain.setValueAtTime(0.001, time);
+            gain.gain.linearRampToValueAtTime(vol, time + 0.008);
+            gain.gain.exponentialRampToValueAtTime(0.001, time + (isMetal ? 0.22 : 0.14));
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(time);
+            osc.stop(time + 0.24);
+        };
+
+        const isIron = doorType === 'iron';
+        if (isRapid) {
+            [0, 0.13, 0.26, 0.39].forEach(t => singleKnock(now + t, isIron, 0.42));
+        } else {
+            singleKnock(now, isIron, 0.34);
+            singleKnock(now + 0.21, isIron, 0.30);
+        }
+
+        if (reactionType === 'knock_back') {
+            singleKnock(now + 0.68, isIron, 0.24);
+        } else if (reactionType === 'heavy_thud') {
+            singleKnock(now + 0.62, false, 0.30);
+        }
+    }
+
+    playPeekSound() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(180, now);
+        osc.frequency.exponentialRampToValueAtTime(420, now + 0.25);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.08, now + 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.3);
+    }
+
+    playListenCue(soundType) {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+
+        if (soundType === 'silence') {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(2400, now);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(0.04, now + 0.2);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.85);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.9);
+        } else if (soundType === 'monster_breath') {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(58, now);
+            osc.frequency.linearRampToValueAtTime(46, now + 0.6);
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(160, now);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(0.18, now + 0.2);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
+            osc.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.8);
+        } else if (soundType === 'rat') {
+            [0, 0.09, 0.17].forEach(t => {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(950 + Math.random() * 400, now + t);
+                gain.gain.setValueAtTime(0.07, now + t);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + t + 0.05);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now + t);
+                osc.stop(now + t + 0.06);
+            });
+        } else {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(280, now);
+            osc.frequency.exponentialRampToValueAtTime(190, now + 0.5);
+            gain.gain.setValueAtTime(0.06, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.6);
+        }
+    }
+
+    playGunshot() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+
+        const bufferSize = this.ctx.sampleRate * 0.65;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (this.ctx.sampleRate * 0.13));
+        }
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(880, now);
+        filter.Q.setValueAtTime(0.75, now);
+
+        const noiseGain = this.ctx.createGain();
+        noiseGain.gain.setValueAtTime(0.72, now);
+        noiseGain.gain.exponentialRampToValueAtTime(0.01, now + 0.6);
+
+        noise.connect(filter);
+        filter.connect(noiseGain);
+        noiseGain.connect(this.ctx.destination);
+        noise.start(now);
+
+        const osc = this.ctx.createOscillator();
+        const oscGain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(165, now);
+        osc.frequency.exponentialRampToValueAtTime(28, now + 0.26);
+
+        oscGain.gain.setValueAtTime(0.62, now);
+        oscGain.gain.exponentialRampToValueAtTime(0.01, now + 0.28);
+
+        osc.connect(oscGain);
+        oscGain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.3);
+
+        setTimeout(() => {
+            if (!this.enabled || !this.ctx) return;
+            const t = this.ctx.currentTime;
+            const clink = this.ctx.createOscillator();
+            const cGain = this.ctx.createGain();
+            clink.type = 'sine';
+            clink.frequency.setValueAtTime(3400, t);
+            clink.frequency.exponentialRampToValueAtTime(2600, t + 0.12);
+            cGain.gain.setValueAtTime(0.06, t);
+            cGain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+            clink.connect(cGain);
+            cGain.connect(this.ctx.destination);
+            clink.start(t);
+            clink.stop(t + 0.15);
+        }, 420);
+    }
+
+    playDryFire() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(1350, now);
+        osc.frequency.exponentialRampToValueAtTime(320, now + 0.04);
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.05);
+    }
+
+    playDoorCreak() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(105, now);
+        osc.frequency.linearRampToValueAtTime(162, now + 0.35);
+        osc.frequency.linearRampToValueAtTime(92, now + 0.75);
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(440, now);
+        filter.Q.setValueAtTime(6, now);
+
+        gain.gain.setValueAtTime(0.01, now);
+        gain.gain.linearRampToValueAtTime(0.15, now + 0.15);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.8);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.85);
+    }
+
+    playMonsterRoar(isDeath = false) {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const duration = isDeath ? 0.9 : 0.72;
+
+        const osc1 = this.ctx.createOscillator();
+        const osc2 = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc1.type = 'sawtooth';
+        osc2.type = 'square';
+
+        if (isDeath) {
+            osc1.frequency.setValueAtTime(215, now);
+            osc1.frequency.exponentialRampToValueAtTime(42, now + duration);
+            osc2.frequency.setValueAtTime(230, now);
+            osc2.frequency.exponentialRampToValueAtTime(38, now + duration);
+        } else {
+            osc1.frequency.setValueAtTime(72, now);
+            osc1.frequency.linearRampToValueAtTime(195, now + 0.2);
+            osc1.frequency.exponentialRampToValueAtTime(52, now + duration);
+            osc2.frequency.setValueAtTime(80, now);
+            osc2.frequency.linearRampToValueAtTime(215, now + 0.2);
+            osc2.frequency.exponentialRampToValueAtTime(48, now + duration);
+        }
+
+        gain.gain.setValueAtTime(0.01, now);
+        gain.gain.linearRampToValueAtTime(0.32, now + 0.1);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc1.connect(gain);
+        osc2.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc1.start(now);
+        osc2.start(now);
+        osc1.stop(now + duration);
+        osc2.stop(now + duration);
+    }
+
+    playSaltWardBreak() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        [880, 1174.66, 1567.98].forEach((freq, i) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + i * 0.06);
+            osc.frequency.exponentialRampToValueAtTime(freq * 0.6, now + i * 0.06 + 0.45);
+            gain.gain.setValueAtTime(0.22, now + i * 0.06);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.06 + 0.48);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + i * 0.06);
+            osc.stop(now + i * 0.06 + 0.5);
+        });
+    }
+
+    playItemUse() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(440, now);
+        osc.frequency.linearRampToValueAtTime(660, now + 0.18);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.24);
+    }
+
+    playChestSound(foundGood) {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        if (foundGood) {
+            [523.25, 659.25, 783.99].forEach((freq, i) => {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, now + i * 0.1);
+                gain.gain.setValueAtTime(0.16, now + i * 0.1);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.1 + 0.35);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now + i * 0.1);
+                osc.stop(now + i * 0.1 + 0.36);
+            });
+        } else {
+            this.playDoorCreak();
+        }
+    }
+
+    playFootstepsRetreat() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        [0, 0.3, 0.6, 0.9].forEach((offset, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(140 - idx * 8, now + offset);
+            osc.frequency.exponentialRampToValueAtTime(45, now + offset + 0.08);
+            gain.gain.setValueAtTime(0.16 * (1 - idx * 0.18), now + offset);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.1);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + offset);
+            osc.stop(now + offset + 0.12);
+        });
+    }
+}
+
+/**
+ * ============================================================================
+ * データ定義（扉バリエーション・お宝・アイテム・曖昧兆候プール）
+ * ============================================================================
+ */
+const DOOR_TYPES = [
+    { id: 'wood', name: '古びた木の扉', peekScale: 1.0 },
+    { id: 'iron', name: '錆びた鉄扉', peekScale: 0.65 },
+    { id: 'scratched', name: '引っかき傷だらけの扉', peekScale: 1.0 },
+    { id: 'ajar', name: 'わずかに隙間が空いた扉', peekScale: 1.45 }
+];
+
+const TREASURE_CATALOG = [
+    { name: '古い懐中時計', value: 300 },
+    { name: '銀の聖杯', value: 500 },
+    { name: '呪われた黒真珠', value: 800 },
+    { name: '王家の宝石指輪', value: 1200 },
+    { name: '黄金の羅針盤', value: 1500 }
+];
+
+const USABLE_ITEMS = {
+    battery: { id: 'battery', name: '乾電池', desc: '電池+45%' },
+    sedative: { id: 'sedative', name: '鎮静剤', desc: '心拍-40BPM' },
+    stethoscope: { id: 'stethoscope', name: '聴診器', desc: '次の聴覚強化' },
+    salt: { id: 'salt', name: '盛り塩', desc: '厄災1回自動回避', passive: true }
+};
+
+const AMBIGUOUS_CLUES = {
+    knock: [
+        { audio: 'hollow_echo', bpmDelta: 2, text: "コン、コン……。乾いた感触と、広い空間へ抜けるような反響音が返ってきた。" },
+        { audio: 'normal', bpmDelta: 0, text: "コン、コン……。向こう側からは何の反応も返ってこない。静まり返っている。" },
+        { audio: 'normal', bpmDelta: 4, text: "コン、コン……。妙に音が吸い込まれるような、重く詰まった手応えがした。" },
+        { audio: 'knock_back', bpmDelta: 14, text: "コン、コン……。（……ゴッ）一拍遅れて、扉の裏側から何かがぶつかったような鈍い音がした！" },
+        { audio: 'heavy_thud', bpmDelta: 12, text: "コン、コン……。叩いた瞬間、ドアの向こうで何かが素早く身を引く気配がした気がした。" },
+        { audio: 'hollow_echo', bpmDelta: 3, text: "コン、コン……。微かに金属がチリンと触れ合うような小さな音が奥で響いた。" }
+    ],
+    listen: [
+        { audio: 'silence', bpmDelta: 6, text: "……完全な無音だ。自分の鼓動と微かな耳鳴りだけが響いている。" },
+        { audio: 'wind', bpmDelta: 2, text: "ヒュウ……と隙間風が吹き抜ける音と、遠くで水滴が落ちる音が聞こえる。" },
+        { audio: 'rat', bpmDelta: 8, text: "カサカサ…ッ！と床を何かが素早く這い回るような乾いた音が聞こえた。" },
+        { audio: 'monster_breath', bpmDelta: 16, text: "「……スゥ……ハァ……」扉のすぐ裏で、何かが深く息を吸うような音がした気がする。" },
+        { audio: 'wind', bpmDelta: 3, text: "ギシッ……と古い木材や鉄パイプが軋むような低い音が響いた。" },
+        { audio: 'monster_breath', bpmDelta: 14, text: "ズリ……と重い何かが暗い床を引きずるような微かな音が聞こえた。" },
+        { audio: 'silence', bpmDelta: 5, text: "気配がまったく読めない。空っぽなのか、それとも息を殺して潜んでいるのか……。" }
+    ],
+    stethoscope_listen: [
+        { audio: 'wind', bpmDelta: 0, text: "【聴診器】壁の向こうを流れる地下水と、埃が舞い落ちる微細な空気の振動だけが伝わってくる。" },
+        { audio: 'monster_breath', bpmDelta: 18, text: "【聴診器】扉の鉄板越しに、粘り気のある呼吸音と関節がミシリと鳴る生々しい音が響いた！" },
+        { audio: 'rat', bpmDelta: 5, text: "【聴診器】小さな爪が床板を引っかく音と、古い蝶番が風で揺れる微かな音だけが聞こえる。" },
+        { audio: 'silence', bpmDelta: 12, text: "【聴診器】異常なほどの無音……いや、ごく微かに衣擦れのような音が一度だけ聴こえた。" }
+    ],
+    peek: [
+        { visual: 'empty', bpmDelta: 3, text: "鍵穴の奥は濃い闇に沈んでいる。何もないようにも、闇の奥に何かが溶け込んでいるようにも見える。" },
+        { visual: 'shadow_figure', bpmDelta: 16, text: "暗闇の奥に、人か何かが直立しているような黒いシルエットが浮かび上がっている……。" },
+        { visual: 'glint', bpmDelta: 18, text: "闇の向こうで、ふたつの小さな光点がキラリとこちらを見返したように光った！" },
+        { visual: 'mist', bpmDelta: 12, text: "冷たい床のあたりを、正体不明の黒い靄のような影がゆらりと横切った。" },
+        { visual: 'silhouette_low', bpmDelta: 7, text: "部屋の隅に、うずくまった塊のような輪郭がぼんやりと視認できる。" },
+        { visual: 'rat', bpmDelta: 4, text: "小さな影が視界の端をサッと横切り、あとは静かな暗闇だけが残った。" },
+        { visual: 'glint_low', bpmDelta: 6, text: "床に近い位置で、鈍い金属のような光が懐中電灯を反射して一瞬だけ光った。" }
+    ]
+};
+
+/**
+ * ============================================================================
+ * メインゲームクラス & ファーストパーソン2D Canvas レンダラー
+ * ============================================================================
+ */
+class DarkDoorGame {
+    constructor() {
+        this.canvas = document.getElementById('gameCanvas');
+        this.ctx = this.canvas.getContext('2d');
+        this.audio = new HorrorAudio();
+
+        // 基本パラメータ
+        this.MAX_AMMO = 4;
+        this.MAX_ITEMS = 3;
+        this.state = 'TITLE'; // TITLE, DOOR, PEEKING, CHEST, RETREATING, GAMEOVER
+        this.doorNum = 1;
+        this.ammo = 3;
+        this.battery = 100;
+        this.bpm = 75;
+        this.kills = 0;
+        this.treasures = [];
+        this.items = [];
+        this.stethoscopeActive = false;
+        this.tutorialStep = 0; // 0: 非表示, 1: ノック, 2: 聴覚/視覚, 3: ドアを開ける
+        this.isBusy = false;
+        this.busyWatchdogTimer = null;
+        this.pendingTimers = [];
+
+        // 連続ノック判定用
+        this.knockTimestamps = [];
+
+        // 現在の扉データ（厳密な状態管理オブジェクト）
+        this.room = null;
+        this.bulletHoles = [];
+        this.dustParticles = Array.from({ length: 18 }, () => ({
+            x: Math.random(),
+            y: Math.random(),
+            r: 0.8 + Math.random() * 1.4,
+            speed: 0.015 + Math.random() * 0.025,
+            phase: Math.random() * Math.PI * 2
+        }));
+
+        // 懐中電灯の追従座標
+        this.pointerNormX = 0.5;
+        this.pointerNormY = 0.45;
+        this.smoothLightX = 0.5;
+        this.smoothLightY = 0.45;
+
+        // アニメーション・心拍タイマー
+        this.time = 0;
+        this.breathPhase = 0;
+        this.heartbeatTimer = 0;
+        this.panicPulseAlpha = 0;
+        this.shakeIntensity = 0;
+        this.doorOpenProgress = 0;
+        this.peekZoomProgress = 0;
+        this.listenTiltProgress = 0;
+        this.listenRippleProgress = 0;
+        this.recoilProgress = 0;
+        this.muzzleFlashAlpha = 0;
+        this.shellEjectProgress = 0;
+        this.handReachProgress = 0;
+        this.knockArmProgress = 0;
+        this.doorKnockVibration = 0;
+        this.monsterJumpscareProgress = 0;
+        this.chestOpenProgress = 0;
+        this.retreatTurnProgress = 0;
+        this.tapHintAlpha = 1.0;
+
+        this.typewriterTimer = null;
+
+        this.bindEvents();
+        this.resizeCanvas();
+        window.addEventListener('resize', () => this.resizeCanvas());
+        this.updateHUD();
+
+        this.lastFrameTime = performance.now();
+        requestAnimationFrame((t) => this.loop(t));
+    }
+
+    // 予約済みタイマーの安全管理（状態リセット時の誤発火防止）
+    scheduleTimeout(fn, delay) {
+        const id = setTimeout(() => {
+            this.pendingTimers = this.pendingTimers.filter(t => t !== id);
+            fn();
+        }, delay);
+        this.pendingTimers.push(id);
+        return id;
+    }
+
+    clearPendingTimers() {
+        this.pendingTimers.forEach(id => clearTimeout(id));
+        this.pendingTimers = [];
+    }
+
+    triggerHaptic(pattern) {
+        try {
+            if (navigator && typeof navigator.vibrate === 'function') {
+                navigator.vibrate(pattern);
+            }
+        } catch (e) {
+            // 未対応ブラウザは無視
+        }
+    }
+
+    resizeCanvas() {
+        const container = document.getElementById('canvas-container');
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        this.canvas.width = container.clientWidth * dpr;
+        this.canvas.height = container.clientHeight * dpr;
+        this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        this.viewWidth = container.clientWidth;
+        this.viewHeight = container.clientHeight;
+    }
+
+    bindEvents() {
+        document.getElementById('btn-start').addEventListener('click', () => {
+            this.audio.init();
+            this.startNewGame();
+        });
+        document.getElementById('btn-retry').addEventListener('click', () => {
+            this.audio.init();
+            this.startNewGame();
+        });
+
+        document.getElementById('sound-btn').addEventListener('click', () => {
+            this.audio.init();
+            const isOn = this.audio.toggle();
+            document.getElementById('icon-sound-on').classList.toggle('hidden', !isOn);
+            document.getElementById('icon-sound-off').classList.toggle('hidden', isOn);
+        });
+
+        document.getElementById('btn-open-hint').addEventListener('click', () => {
+            document.getElementById('hint-modal').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-hint').addEventListener('click', () => {
+            document.getElementById('hint-modal').classList.add('hidden');
+        });
+
+        document.getElementById('btn-view-treasures').addEventListener('click', () => {
+            this.openTreasureModal();
+        });
+        document.getElementById('btn-close-treasure').addEventListener('click', () => {
+            document.getElementById('treasure-modal').classList.add('hidden');
+        });
+
+        // 4つの基本行動
+        document.getElementById('btn-open').addEventListener('click', () => this.actionOpenDoor());
+        document.getElementById('btn-peek').addEventListener('click', () => this.actionPeek());
+        document.getElementById('btn-listen').addEventListener('click', () => this.actionListen());
+        document.getElementById('btn-shoot').addEventListener('click', () => this.actionShoot());
+
+        // 宝箱行動
+        document.getElementById('btn-chest-open').addEventListener('click', () => this.actionOpenChest());
+        document.getElementById('btn-chest-skip').addEventListener('click', () => this.advanceToNextDoor());
+        document.getElementById('btn-next-door').addEventListener('click', () => this.advanceToNextDoor());
+
+        // 引き返すボタン＆確認ダイアログ
+        document.getElementById('btn-retreat').addEventListener('click', () => {
+            if (this.isBusy || this.state === 'TITLE' || this.state === 'GAMEOVER' || this.state === 'RETREATING') return;
+            const cleared = this.doorNum - 1;
+            const totalVal = this.getTotalTreasureValue();
+            document.getElementById('confirm-doors-count').textContent = cleared;
+            document.getElementById('confirm-treasure-val').textContent = `${totalVal.toLocaleString()} G`;
+            document.getElementById('retreat-modal').classList.remove('hidden');
+        });
+        document.getElementById('btn-cancel-retreat').addEventListener('click', () => {
+            document.getElementById('retreat-modal').classList.add('hidden');
+        });
+        document.getElementById('btn-confirm-retreat').addEventListener('click', () => {
+            document.getElementById('retreat-modal').classList.add('hidden');
+            this.actionRetreat();
+        });
+
+        const updatePointer = (clientX, clientY) => {
+            const rect = this.canvas.getBoundingClientRect();
+            if (!rect.width || !rect.height) return;
+            const nx = (clientX - rect.left) / rect.width;
+            const ny = (clientY - rect.top) / rect.height;
+            this.pointerNormX = Math.max(0.15, Math.min(0.85, nx));
+            this.pointerNormY = Math.max(0.15, Math.min(0.78, ny));
+        };
+
+        const handleCanvasTap = (clientX, clientY) => {
+            updatePointer(clientX, clientY);
+            if (this.isBusy || this.state !== 'DOOR') return;
+
+            const rect = this.canvas.getBoundingClientRect();
+            const nx = (clientX - rect.left) / rect.width;
+            const ny = (clientY - rect.top) / rect.height;
+
+            if (nx >= 0.22 && nx <= 0.78 && ny >= 0.14 && ny <= 0.79) {
+                this.actionKnockDoor();
+            }
+        };
+
+        this.canvas.addEventListener('mousemove', (e) => updatePointer(e.clientX, e.clientY));
+        this.canvas.addEventListener('click', (e) => handleCanvasTap(e.clientX, e.clientY));
+        this.canvas.addEventListener('touchstart', (e) => {
+            if (e.touches.length > 0) updatePointer(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: true });
+        this.canvas.addEventListener('touchmove', (e) => {
+            if (e.touches.length > 0) updatePointer(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: true });
+    }
+
+    startNewGame() {
+        this.clearPendingTimers();
+        this.doorNum = 1;
+        this.ammo = 3;
+        this.battery = 100;
+        this.bpm = 75;
+        this.kills = 0;
+        this.treasures = [];
+        this.items = [
+            { ...USABLE_ITEMS.battery }
+        ];
+        this.stethoscopeActive = false;
+        this.setButtonsDisabled(false);
+        this.tapHintAlpha = 1.0;
+        this.tutorialStep = 1;
+
+        document.getElementById('title-screen').classList.add('hidden');
+        document.getElementById('result-screen').classList.add('hidden');
+        document.getElementById('hint-modal').classList.add('hidden');
+        document.getElementById('retreat-modal').classList.add('hidden');
+        document.getElementById('treasure-modal').classList.add('hidden');
+
+        this.setupDoor(this.doorNum);
+    }
+
+    setupDoor(num) {
+        this.clearPendingTimers();
+        this.state = 'DOOR';
+        this.bulletHoles = [];
+        this.knockTimestamps = [];
+        this.stethoscopeActive = false;
+        this.doorOpenProgress = 0;
+        this.peekZoomProgress = 0;
+        this.listenTiltProgress = 0;
+        this.listenRippleProgress = 0;
+        this.handReachProgress = 0;
+        this.knockArmProgress = 0;
+        this.doorKnockVibration = 0;
+        this.monsterJumpscareProgress = 0;
+        this.chestOpenProgress = 0;
+        this.retreatTurnProgress = 0;
+
+        // 第1の扉は安全なチュートリアル固定、第2の扉以降は確率生成
+        const isTutorial = (num === 1);
+        let roomType = 'empty';
+        if (!isTutorial) {
+            const roll = Math.random();
+            if (roll < 0.30) {
+                roomType = 'monster';
+            } else if (roll < 0.50) {
+                roomType = 'treasure';
+            } else {
+                roomType = 'empty';
+            }
+        }
+
+        const pickRandom = (arr) => arr[Math.floor(Math.random() * arr.length)];
+        const variant = isTutorial ? DOOR_TYPES[0] : pickRandom(DOOR_TYPES);
+        const knockClue = isTutorial
+            ? { audio: 'hollow_echo', bpmDelta: 0, text: "コン、コン……。乾いた木の音と、静かな部屋に反響する音が返ってきた。" }
+            : pickRandom(AMBIGUOUS_CLUES.knock);
+        const listenClue = isTutorial
+            ? { audio: 'wind', bpmDelta: 0, text: "静かな空気の流れと、遠くで水滴が落ちる音だけが聞こえる。" }
+            : pickRandom(AMBIGUOUS_CLUES.listen);
+        const stethoClue = pickRandom(AMBIGUOUS_CLUES.stethoscope_listen);
+        let peekClue = isTutorial
+            ? { visual: 'empty', bpmDelta: 0, text: "鍵穴の奥は静かな暗闇に包まれている。怪しい影は見当たらない。" }
+            : pickRandom(AMBIGUOUS_CLUES.peek);
+
+        if (!isTutorial && roomType === 'treasure' && Math.random() < 0.4) {
+            peekClue = {
+                visual: 'chest_hint',
+                bpmDelta: 2,
+                text: "暗闇の奥に、四角い木箱のような輪郭がぼんやりと浮かんでいる……（罠か、それとも宝箱か？）"
+            };
+        }
+
+        if (variant.id === 'scratched') {
+            this.changeBpm(4);
+        }
+
+        // 統一されたクリーンな room 状態オブジェクト
+        this.room = {
+            number: num,
+            isTutorial: isTutorial,
+            variant: variant,
+            type: roomType, // 'empty' | 'treasure' | 'monster'
+            knockClue: knockClue,
+            listenClue: listenClue,
+            stethoClue: stethoClue,
+            peekClue: peekClue,
+            shotCount: 0,
+            monsterDefeated: false,
+            treasureBroken: false,
+            stethoscopeUsed: false
+        };
+
+        document.getElementById('door-type-badge').textContent = isTutorial
+            ? `${variant.name}（チュートリアル）`
+            : variant.name;
+        this.tutorialStep = isTutorial ? 1 : 0;
+        this.updateTutorialBanner();
+
+        this.updateHUD();
+        this.renderItemSlots();
+        this.switchControlPanel('door');
+        this.setButtonsDisabled(false);
+
+        const doorLabel = String(num).padStart(2, '0');
+        if (isTutorial) {
+            this.showMessage("DOOR 01 の前だ。まずは正面の扉をタップして『ノック』してみよう。");
+        } else {
+            this.showMessage(`DOOR ${doorLabel}（${variant.name}）の前に立った。電池残量は ${this.battery}% だ。`);
+        }
+    }
+
+    updateTutorialBanner() {
+        const banner = document.getElementById('tutorial-banner');
+        if (!this.room || !this.room.isTutorial || this.tutorialStep === 0) {
+            banner.classList.add('hidden');
+            return;
+        }
+        banner.classList.remove('hidden');
+        if (this.tutorialStep === 1) {
+            banner.textContent = "【チュートリアル 1/3】まずは正面の扉をタップして『ノック』してみましょう。";
+        } else if (this.tutorialStep === 2) {
+            banner.textContent = "【チュートリアル 2/3】次は下の『耳を澄ます』または『のぞく』で、扉の向こうを探ってみましょう。";
+        } else if (this.tutorialStep === 3) {
+            banner.textContent = "【チュートリアル 3/3】安全だと思ったら『ドアを開ける』で先へ進みましょう。（怪異がいると思ったら『銃を撃つ』、調査を終えるなら『引き返す』）";
+        }
+    }
+
+    changeBpm(delta) {
+        this.bpm = Math.max(65, Math.min(180, Math.round(this.bpm + delta)));
+        this.updateHUD();
+    }
+
+    changeBattery(delta) {
+        this.battery = Math.max(0, Math.min(100, Math.round(this.battery + delta)));
+        if (this.battery <= 25 && delta < 0) {
+            this.changeBpm(5);
+        }
+        this.updateHUD();
+    }
+
+    getTotalTreasureValue() {
+        return this.treasures.reduce((sum, t) => sum + t.value, 0);
+    }
+
+    updateHUD() {
+        document.getElementById('hud-door-num').textContent = String(this.doorNum).padStart(2, '0');
+        document.getElementById('hud-kills-num').textContent = this.kills;
+        document.getElementById('hud-treasure-val').textContent = `${this.getTotalTreasureValue().toLocaleString()} G`;
+
+        const batFill = document.getElementById('battery-bar-fill');
+        const batText = document.getElementById('hud-battery-text');
+        batFill.style.width = `${this.battery}%`;
+        batText.textContent = `${this.battery}%`;
+        if (this.battery > 50) {
+            batFill.style.backgroundColor = '#52c482';
+        } else if (this.battery > 25) {
+            batFill.style.backgroundColor = '#d9a738';
+        } else {
+            batFill.style.backgroundColor = '#e03636';
+        }
+
+        const bpmBox = document.getElementById('hud-bpm-box');
+        const bpmText = document.getElementById('hud-bpm-text');
+        bpmText.textContent = `${this.bpm} BPM`;
+        bpmBox.classList.toggle('high', this.bpm >= 115);
+
+        this.renderAmmoHUD();
+    }
+
+    renderAmmoHUD() {
+        const container = document.getElementById('ammo-display');
+        container.innerHTML = '';
+        for (let i = 0; i < this.MAX_AMMO; i++) {
+            const isFilled = i < this.ammo;
+            const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+            svg.setAttribute("viewBox", "0 0 12 28");
+            svg.setAttribute("class", `bullet-icon ${isFilled ? '' : 'empty'}`);
+            svg.innerHTML = `
+                <path d="M6 1 C3.5 1 2.5 5 2.5 8 L9.5 8 C9.5 5 8.5 1 6 1 Z" fill="#d97736"/>
+                <rect x="2.2" y="8.5" width="7.6" height="15" rx="0.5" fill="#d4af37"/>
+                <rect x="1.5" y="24" width="9" height="2.5" rx="0.5" fill="#b59226"/>
+            `;
+            container.appendChild(svg);
+        }
+    }
+
+    renderItemSlots() {
+        const bar = document.getElementById('item-slots-bar');
+        bar.innerHTML = '';
+        this.items.forEach((item, idx) => {
+            const btn = document.createElement('button');
+            btn.className = `item-slot-btn ${item.passive ? 'passive-charm' : ''}`;
+            btn.innerHTML = `
+                <span>${item.name}</span>
+                <span class="item-slot-sub">${item.desc}</span>
+            `;
+            if (!item.passive) {
+                btn.addEventListener('click', () => this.useItem(idx));
+            }
+            bar.appendChild(btn);
+        });
+    }
+
+    useItem(index) {
+        if (this.isBusy || this.state === 'TITLE' || this.state === 'GAMEOVER' || this.state === 'RETREATING') return;
+        const item = this.items[index];
+        if (!item || item.passive) return;
+
+        this.audio.init();
+        this.audio.playItemUse();
+        this.items.splice(index, 1);
+        this.renderItemSlots();
+
+        if (item.id === 'battery') {
+            this.changeBattery(45);
+            this.showMessage(`【乾電池】を装填した！懐中電灯の光量が回復した。（電池: ${this.battery}%）`, 'good');
+        } else if (item.id === 'sedative') {
+            this.changeBpm(-40);
+            this.showMessage(`【鎮静剤】を服用した……。荒ぶっていた心拍と手の震えが落ち着いていく。（${this.bpm} BPM）`, 'calm');
+        } else if (item.id === 'stethoscope') {
+            this.stethoscopeActive = true;
+            if (this.room) this.room.stethoscopeUsed = true;
+            this.showMessage("【聴診器】を耳に装着した！次の「耳を澄ます」で扉の奥の微細音を鮮明に聴き取れる。", 'calm');
+        }
+    }
+
+    openTreasureModal() {
+        const modal = document.getElementById('treasure-modal');
+        const listEl = document.getElementById('modal-treasure-items');
+        const totalEl = document.getElementById('modal-treasure-total');
+        totalEl.textContent = `${this.getTotalTreasureValue().toLocaleString()} G`;
+
+        if (this.treasures.length === 0) {
+            listEl.textContent = "まだお宝は回収していない。宝箱を見つけて持ち帰ろう。";
+        } else {
+            listEl.innerHTML = this.treasures.map(t =>
+                `<div style="display:flex; justify-content:space-between; border-bottom:1px dashed #2b2836; padding:3px 0;">
+                    <span>・${t.name}</span>
+                    <span style="color:#ebd07c;">+${t.value.toLocaleString()} G</span>
+                </div>`
+            ).join('');
+        }
+        modal.classList.remove('hidden');
+    }
+
+    switchControlPanel(mode) {
+        document.getElementById('door-actions').classList.toggle('hidden', mode !== 'door');
+        document.getElementById('chest-actions').classList.toggle('hidden', mode !== 'chest');
+        document.getElementById('next-actions').classList.toggle('hidden', mode !== 'next');
+    }
+
+    // デッドロック防止ウォッチドッグ付きの操作ロック管理
+    setButtonsDisabled(disabled) {
+        this.isBusy = disabled;
+        document.querySelectorAll('.action-btn, #btn-retreat').forEach(btn => {
+            btn.disabled = disabled;
+        });
+
+        if (this.busyWatchdogTimer) {
+            clearTimeout(this.busyWatchdogTimer);
+            this.busyWatchdogTimer = null;
+        }
+
+        if (disabled) {
+            this.busyWatchdogTimer = setTimeout(() => {
+                if (this.isBusy && this.state !== 'GAMEOVER' && this.state !== 'RETREATING') {
+                    this.isBusy = false;
+                    document.querySelectorAll('.action-btn, #btn-retreat').forEach(btn => {
+                        btn.disabled = false;
+                    });
+                }
+            }, 3000);
+        }
+    }
+
+    showMessage(text, type = 'normal') {
+        const el = document.getElementById('message-text');
+        el.className = '';
+        if (type === 'alert') el.classList.add('msg-alert');
+        if (type === 'good') el.classList.add('msg-good');
+        if (type === 'calm') el.classList.add('msg-calm');
+
+        if (this.typewriterTimer) clearInterval(this.typewriterTimer);
+        el.textContent = '';
+        let idx = 0;
+        this.typewriterTimer = setInterval(() => {
+            el.textContent += text.charAt(idx);
+            idx++;
+            if (idx >= text.length) {
+                clearInterval(this.typewriterTimer);
+                this.typewriterTimer = null;
+            }
+        }, 18);
+    }
+
+    triggerScreenFlash(color, duration = 200) {
+        const flash = document.getElementById('flash-overlay');
+        flash.style.backgroundColor = color;
+        flash.style.opacity = '0.85';
+        setTimeout(() => {
+            flash.style.opacity = '0';
+        }, duration);
+    }
+
+    // ========================================================================
+    // 扉タップノック（連続タップで挑発＆怪物奇襲リスク）
+    // ========================================================================
+    actionKnockDoor() {
+        if (this.isBusy || this.state !== 'DOOR') return;
+        this.audio.init();
+        this.tapHintAlpha = 0;
+
+        const now = performance.now();
+        this.knockTimestamps.push(now);
+        this.knockTimestamps = this.knockTimestamps.filter(t => now - t < 1600);
+        // チュートリアル中（第1の扉）は連続ノック挑発を発生させない
+        const isRapidProvoke = !this.room.isTutorial && (this.knockTimestamps.length >= 3);
+
+        this.setButtonsDisabled(true);
+        const dType = this.room.variant.id;
+        this.audio.playDoorKnock(dType, this.room.knockClue.audio, isRapidProvoke);
+        this.triggerHaptic(isRapidProvoke ? [35, 30, 35, 30, 50] : [25, 45, 25]);
+
+        this.animateValue((p) => {
+            this.knockArmProgress = Math.sin(p * Math.PI);
+            if (p > 0.3 && p < 0.7) this.doorKnockVibration = isRapidProvoke ? 1.8 : 0.9;
+        }, 0, 1, 220, () => {
+            this.knockArmProgress = 0;
+
+            if (isRapidProvoke) {
+                this.knockTimestamps = [];
+                this.changeBpm(18);
+                if (this.room.type === 'monster' && !this.room.monsterDefeated) {
+                    this.showMessage("ドンドンドン！！――激しく叩きすぎた！扉の内側から凄まじい衝撃が走り、錠が吹き飛んだ！！", 'alert');
+                    this.audio.playDoorCreak();
+                    this.animateValue((p) => { this.doorOpenProgress = p; }, 0, 1, 320, () => {
+                        this.handleMonsterEncounter();
+                    });
+                    return;
+                } else {
+                    this.showMessage("ドンドンドン！！と激しく扉を叩きつけた！廊下に反響音が鳴り響いたが、扉は開かない……。", 'alert');
+                    this.setButtonsDisabled(false);
+                    return;
+                }
+            }
+
+            if (this.room.monsterDefeated) {
+                this.showMessage("コン、コン……。硝煙の匂いが漂う静かな扉に、乾いたノック音だけが響いた。");
+            } else {
+                this.changeBpm(this.room.knockClue.bpmDelta);
+                const prefix = dType === 'iron' ? "カン、カン……（鈍い金属音）。" : "";
+                this.showMessage(prefix + this.room.knockClue.text);
+            }
+            if (this.room.isTutorial && this.tutorialStep === 1) {
+                this.tutorialStep = 2;
+                this.updateTutorialBanner();
+            }
+            this.setButtonsDisabled(false);
+        });
+    }
+
+    // ========================================================================
+    // 行動 1: 耳を澄ます（聴診器対応）
+    // ========================================================================
+    actionListen() {
+        if (this.isBusy || this.state !== 'DOOR') return;
+        this.audio.init();
+        this.setButtonsDisabled(true);
+        this.listenRippleProgress = 1.0;
+
+        this.animateValue((p) => { this.listenTiltProgress = p; }, 0, 1, 300, () => {
+            if (this.room.monsterDefeated) {
+                this.showMessage("撃ち抜いた後の静寂だけが、冷たい廊下に広がっている。");
+            } else if (this.stethoscopeActive) {
+                this.stethoscopeActive = false;
+                this.audio.playListenCue(this.room.stethoClue.audio);
+                this.changeBpm(this.room.stethoClue.bpmDelta);
+                this.showMessage(this.room.stethoClue.text, 'calm');
+            } else {
+                this.audio.playListenCue(this.room.listenClue.audio);
+                this.changeBpm(this.room.listenClue.bpmDelta);
+                this.showMessage(this.room.listenClue.text);
+            }
+
+            if (this.room.isTutorial && (this.tutorialStep === 1 || this.tutorialStep === 2)) {
+                this.tutorialStep = 3;
+                this.updateTutorialBanner();
+            }
+
+            this.scheduleTimeout(() => {
+                this.animateValue((p) => { this.listenTiltProgress = p; }, 1, 0, 260, () => {
+                    this.setButtonsDisabled(false);
+                });
+            }, 900);
+        });
+    }
+
+    // ========================================================================
+    // 行動 2: のぞく（電池-3%）
+    // ========================================================================
+    actionPeek() {
+        if (this.isBusy || this.state !== 'DOOR') return;
+        this.audio.init();
+        this.setButtonsDisabled(true);
+        this.state = 'PEEKING';
+        this.audio.playPeekSound();
+        this.changeBattery(-3);
+
+        this.animateValue((p) => { this.peekZoomProgress = p; }, 0, 1, 340, () => {
+            if (this.battery <= 0) {
+                this.showMessage("電池が完全に切れて真っ暗だ……！鍵穴の向こうは何も見えない。", 'alert');
+            } else if (this.room.monsterDefeated) {
+                this.showMessage("暗闇の床に黒い霧の残滓が漂っている。もう動くものはない。");
+            } else {
+                this.changeBpm(this.room.peekClue.bpmDelta);
+                let note = "";
+                if (this.room.variant.id === 'iron') {
+                    note = "（錆びた鉄扉の狭い鍵穴越し）";
+                } else if (this.room.variant.id === 'ajar') {
+                    note = "（半開きの隙間越し）";
+                }
+                this.showMessage(note + this.room.peekClue.text);
+            }
+
+            if (this.room.isTutorial && (this.tutorialStep === 1 || this.tutorialStep === 2)) {
+                this.tutorialStep = 3;
+                this.updateTutorialBanner();
+            }
+
+            this.scheduleTimeout(() => {
+                this.animateValue((p) => { this.peekZoomProgress = p; }, 1, 0, 280, () => {
+                    this.state = 'DOOR';
+                    this.setButtonsDisabled(false);
+                });
+            }, 1150);
+        });
+    }
+
+    // ========================================================================
+    // 行動 3: 銃で撃ち抜く（チュートリアル中の弾薬保護＆外し後の進行保証）
+    // ========================================================================
+    actionShoot() {
+        if (this.isBusy || this.state !== 'DOOR') return;
+        this.audio.init();
+
+        // チュートリアル（第1の扉）では弾薬を消費しない保護処理
+        if (this.room && this.room.isTutorial) {
+            this.setButtonsDisabled(true);
+            this.audio.playDryFire();
+            this.triggerHaptic(25);
+            this.recoilProgress = 0.25;
+            this.scheduleTimeout(() => {
+                this.showMessage("チュートリアル中のため弾薬は消費されませんでした。今は『ドアを開ける』で先へ進みましょう。", 'calm');
+                if (this.tutorialStep < 3) {
+                    this.tutorialStep = 3;
+                    this.updateTutorialBanner();
+                }
+                this.setButtonsDisabled(false);
+            }, 220);
+            return;
+        }
+
+        if (this.ammo <= 0) {
+            this.audio.playDryFire();
+            this.triggerHaptic(30);
+            this.recoilProgress = 0.25;
+            this.changeBpm(15);
+            this.showMessage("カチッ……！弾切れだ！残弾がないなら『引き返す』ことも考えろ！", 'alert');
+            return;
+        }
+
+        this.setButtonsDisabled(true);
+        this.ammo--;
+        this.room.shotCount++;
+        this.updateHUD();
+
+        this.audio.playGunshot();
+        this.triggerHaptic([60, 30, 90]);
+        this.muzzleFlashAlpha = 1.0;
+        this.recoilProgress = 1.0;
+        this.shellEjectProgress = 1.0;
+        this.shakeIntensity = 18;
+        this.triggerScreenFlash('rgba(255, 225, 160, 0.9)', 110);
+
+        this.bulletHoles.push({
+            x: (Math.random() - 0.5) * 55,
+            y: (Math.random() - 0.5) * 85
+        });
+
+        this.scheduleTimeout(() => {
+            if (this.room.type === 'monster' && !this.room.monsterDefeated) {
+                this.room.monsterDefeated = true;
+                this.kills++;
+                this.changeBpm(-12);
+                this.updateHUD();
+                this.audio.playMonsterRoar(true);
+                this.shakeIntensity = 10;
+                this.showMessage("ズドン！！扉の向こうで何かが絶叫し、黒い霧となって崩れ落ちた！……本物がいたのだ！", 'good');
+            } else if (this.room.type === 'treasure' && !this.room.treasureBroken) {
+                this.room.treasureBroken = true;
+                this.changeBpm(22);
+                this.showMessage(`銃声が響いた……。向こうにあった『宝箱』を撃ち壊してしまったようだ。（残弾: ${this.ammo}発）`, 'alert');
+            } else {
+                // 空部屋、または既に撃破・破壊済みの扉へ撃った場合（外れ）
+                this.changeBpm(22);
+                this.showMessage(`銃声が虚しく響いただけだった……。弾を外した焦りで鼓動が跳ね上がる。（残弾: ${this.ammo}発）`, 'alert');
+            }
+            this.state = 'DOOR';
+            this.setButtonsDisabled(false);
+        }, 480);
+    }
+
+    // ========================================================================
+    // 行動 4: ドアを開ける（外れ撃ち後・撃破後・破壊後を含め確実に次へ進行）
+    // ========================================================================
+    actionOpenDoor() {
+        if (this.isBusy || this.state !== 'DOOR') return;
+        this.audio.init();
+        this.setButtonsDisabled(true);
+
+        this.animateValue((p) => { this.handReachProgress = p; }, 0, 1, 220, () => {
+            this.audio.playDoorCreak();
+            this.animateValue((p) => {
+                this.doorOpenProgress = p;
+                this.handReachProgress = 1 - p;
+            }, 0, 1, 560, () => {
+                // 1. 未撃破の怪物がいる場合
+                if (this.room.type === 'monster' && !this.room.monsterDefeated) {
+                    this.handleMonsterEncounter();
+                    return;
+                }
+
+                // 2. 怪物をすでに銃で撃破していた場合
+                if (this.room.type === 'monster' && this.room.monsterDefeated) {
+                    this.changeBpm(-8);
+                    this.showMessage("扉の先には黒い霧の残滓だけが漂っていた。脅威は取り除かれている。次の扉へ進む……。");
+                    this.scheduleTimeout(() => {
+                        this.advanceToNextDoor();
+                    }, 900);
+                    return;
+                }
+
+                // 3. 宝箱の部屋の場合
+                if (this.room.type === 'treasure') {
+                    if (this.room.treasureBroken) {
+                        this.showMessage("先ほどの銃撃で宝箱が粉々に砕け散っていた……。中身は使い物にならない。次の扉へ進む。");
+                        this.scheduleTimeout(() => {
+                            this.advanceToNextDoor();
+                        }, 1100);
+                    } else {
+                        this.state = 'CHEST';
+                        this.changeBpm(-6);
+                        this.switchControlPanel('chest');
+                        this.setButtonsDisabled(false);
+                        this.showMessage("張り詰めた空気がほどける。部屋の奥に古びた『宝箱』が置かれていた！", 'good');
+                    }
+                    return;
+                }
+
+                // 4. 何もない空部屋の場合（銃を外した後も必ずここへ到達して次へ進む）
+                this.changeBpm(-8);
+                if (this.room.shotCount > 0) {
+                    this.showMessage("扉の先は空っぽだった……。さっき自分が撃ち抜いた弾痕だけが壁に残っている。次の扉へ進む。");
+                } else {
+                    this.showMessage("扉の先には何もない空っぽの部屋が広がっていた。深く息をつき、次の扉へ進む……。");
+                }
+                this.scheduleTimeout(() => {
+                    this.advanceToNextDoor();
+                }, 900);
+            });
+        });
+    }
+
+    // 怪物遭遇時の判定（盛り塩お守りがあれば1回だけ自動回避して次へ進行）
+    handleMonsterEncounter() {
+        const saltIdx = this.items.findIndex(it => it.id === 'salt');
+        if (saltIdx !== -1) {
+            this.items.splice(saltIdx, 1);
+            this.renderItemSlots();
+            this.room.monsterDefeated = true;
+            this.changeBpm(22);
+            this.audio.playSaltWardBreak();
+            this.triggerHaptic([80, 40, 120]);
+            this.shakeIntensity = 15;
+            this.triggerScreenFlash('rgba(210, 235, 255, 0.9)', 320);
+            this.showMessage("異形が飛びかかってきた瞬間、懐の【盛り塩】が眩く砕け散って怪物を霧散させた！！九死に一生を得た……！", 'calm');
+
+            this.scheduleTimeout(() => {
+                this.switchControlPanel('next');
+                this.setButtonsDisabled(false);
+            }, 1100);
+            return;
+        }
+
+        this.triggerGameOver();
+    }
+
+    // ========================================================================
+    // 宝箱を開ける処理（弾薬・お宝・使い切りアイテム）
+    // ========================================================================
+    actionOpenChest() {
+        if (this.isBusy || this.state !== 'CHEST') return;
+        this.audio.init();
+        this.setButtonsDisabled(true);
+
+        this.animateValue((p) => { this.chestOpenProgress = p; }, 0, 1, 380, () => {
+            const roll = Math.random();
+
+            if (roll < 0.34) {
+                const found = (this.ammo <= 1 && Math.random() < 0.45) ? 2 : 1;
+                this.audio.playChestSound(true);
+                if (this.ammo >= this.MAX_AMMO) {
+                    this.showMessage("中にリボルバーの銃弾が入っていたが、すでに最大（4発）まで所持している！", 'good');
+                } else {
+                    const added = Math.min(this.MAX_AMMO - this.ammo, found);
+                    this.ammo += added;
+                    this.updateHUD();
+                    this.showMessage(`宝箱の中からリボルバーの銃弾を【+${added}発】発見した！（残弾: ${this.ammo} / 4）`, 'good');
+                }
+            } else if (roll < 0.70) {
+                this.audio.playChestSound(true);
+                const treasure = TREASURE_CATALOG[Math.floor(Math.random() * TREASURE_CATALOG.length)];
+                this.treasures.push({ ...treasure });
+                this.updateHUD();
+                this.showMessage(`お宝【${treasure.name}（価値 ${treasure.value.toLocaleString()} G）】を手に入れた！生きて持ち帰ろう！`, 'good');
+            } else if (roll < 0.92) {
+                this.audio.playChestSound(true);
+                const pool = [USABLE_ITEMS.battery, USABLE_ITEMS.sedative, USABLE_ITEMS.stethoscope, USABLE_ITEMS.salt];
+                const picked = { ...pool[Math.floor(Math.random() * pool.length)] };
+                if (this.items.length < this.MAX_ITEMS) {
+                    this.items.push(picked);
+                    this.renderItemSlots();
+                    this.showMessage(`調査道具【${picked.name}（${picked.desc}）】を手に入れた！`, 'calm');
+                } else {
+                    const fallback = TREASURE_CATALOG[0];
+                    this.treasures.push({ ...fallback });
+                    this.updateHUD();
+                    this.showMessage(`道具袋がいっぱいだったため、代わりに【${fallback.name}（${fallback.value} G）】を回収した！`, 'good');
+                }
+            } else {
+                this.audio.playChestSound(false);
+                this.showMessage("宝箱の中は空っぽだった……。乾いたホコリだけが舞い上がった。");
+            }
+
+            this.switchControlPanel('next');
+            this.setButtonsDisabled(false);
+        });
+    }
+
+    advanceToNextDoor() {
+        this.clearPendingTimers();
+        this.tutorialStep = 0;
+        document.getElementById('tutorial-banner').classList.add('hidden');
+        const drain = 8 + Math.floor(Math.random() * 4);
+        this.changeBattery(-drain);
+        this.doorNum++;
+        this.setupDoor(this.doorNum);
+    }
+
+    // ========================================================================
+    // 行動 5: 引き返す（安全に地上へ帰還）
+    // ========================================================================
+    actionRetreat() {
+        if (this.isBusy || this.state === 'TITLE' || this.state === 'GAMEOVER' || this.state === 'RETREATING') return;
+        this.audio.init();
+        this.clearPendingTimers();
+        this.setButtonsDisabled(true);
+        this.state = 'RETREATING';
+        this.tutorialStep = 0;
+        document.getElementById('tutorial-banner').classList.add('hidden');
+
+        this.audio.playFootstepsRetreat();
+        this.triggerHaptic([30, 60, 30]);
+        this.showMessage("背後の暗闇へ向き直り、足早に地下階段へと引き返す……。", 'calm');
+
+        this.animateValue((p) => {
+            this.retreatTurnProgress = p;
+        }, 0, 1, 950, () => {
+            this.showResultScreen(true);
+        });
+    }
+
+    // ========================================================================
+    // ゲームオーバー＆リザルト表示
+    // ========================================================================
+    triggerGameOver() {
+        this.clearPendingTimers();
+        this.state = 'GAMEOVER';
+        this.setButtonsDisabled(true);
+        this.tutorialStep = 0;
+        document.getElementById('tutorial-banner').classList.add('hidden');
+
+        this.audio.playMonsterRoar(false);
+        this.triggerHaptic([120, 40, 180, 40, 260]);
+        this.shakeIntensity = 26;
+        this.triggerScreenFlash('rgba(195, 15, 15, 0.92)', 450);
+        this.showMessage("闇の奥から異形が飛び出し、視界が赤黒く染まった――！！", 'alert');
+
+        this.animateValue((p) => {
+            this.monsterJumpscareProgress = p;
+        }, 0, 1, 650, () => {
+            this.scheduleTimeout(() => {
+                this.showResultScreen(false);
+            }, 600);
+        });
+    }
+
+    showResultScreen(isSurvived) {
+        if (this.busyWatchdogTimer) {
+            clearTimeout(this.busyWatchdogTimer);
+            this.busyWatchdogTimer = null;
+        }
+
+        const clearedDoors = Math.max(0, this.doorNum - 1);
+        const treasureValue = isSurvived ? this.getTotalTreasureValue() : 0;
+
+        const titleEl = document.getElementById('result-title');
+        const descEl = document.getElementById('result-desc');
+        titleEl.textContent = isSurvived ? 'SURVIVED' : 'DEAD';
+        titleEl.className = `result-title ${isSurvived ? 'result-survived' : 'result-gameover'}`;
+
+        if (isSurvived) {
+            if (clearedDoors === 0) {
+                descEl.textContent = "一歩も扉を開けずに地上へ引き返した。無傷だが収穫はない。";
+            } else if (treasureValue > 0) {
+                descEl.textContent = "疑心暗鬼の廊下から生還し、回収した遺物を無事に持ち帰った！";
+            } else {
+                descEl.textContent = "深追いを避けて引き返し、無事に地上へ生還した。";
+            }
+        } else {
+            descEl.textContent = "闇の怪異に呑み込まれ、調査員は二度と戻らなかった……。";
+        }
+
+        document.getElementById('stat-doors').textContent = `${clearedDoors} 扉`;
+        document.getElementById('stat-kills').textContent = `${this.kills} 体`;
+        document.getElementById('stat-treasure').textContent = isSurvived
+            ? `${treasureValue.toLocaleString()} G`
+            : "0 G（喪失）";
+        document.getElementById('stat-resources').textContent = isSurvived
+            ? `${this.battery}% / ${this.ammo}発`
+            : "―";
+
+        const score = clearedDoors * 120 + this.kills * 350 + treasureValue +
+            (isSurvived ? this.battery * 2 + this.ammo * 100 : 0);
+
+        let rankText = "C ― 辛勝の帰還者";
+        if (!isSurvived) {
+            rankText = "D ― 闇の犠牲者";
+        } else if (clearedDoors === 0) {
+            rankText = "C ― 慎重すぎる撤退";
+        } else if (score >= 3000) {
+            rankText = "S ― 伝説の怪異調査官";
+        } else if (score >= 1800) {
+            rankText = "A ― 熟練の生還者";
+        } else if (score >= 900) {
+            rankText = "B ― 生還者";
+        }
+        document.getElementById('stat-rank').textContent = rankText;
+
+        const listBox = document.getElementById('result-treasure-list');
+        if (!isSurvived) {
+            listBox.innerHTML = `<div style="color:#d68b8b; text-align:center;">命を落としたため、獲得したお宝はすべて闇に消えた……</div>`;
+        } else if (this.treasures.length === 0) {
+            listBox.innerHTML = `<div style="color:#827e78; text-align:center;">持ち帰ったお宝はなかった</div>`;
+        } else {
+            listBox.innerHTML = this.treasures.map(t =>
+                `<div class="treasure-list-item"><span>・${t.name}</span><span>+${t.value.toLocaleString()} G</span></div>`
+            ).join('');
+        }
+
+        document.getElementById('result-screen').classList.remove('hidden');
+    }
+
+    // ========================================================================
+    // アニメーション補間ユーティリティ
+    // ========================================================================
+    animateValue(onUpdate, from, to, duration, onComplete) {
+        if (duration <= 0) {
+            onUpdate(to);
+            if (onComplete) onComplete();
+            return;
+        }
+        const startTime = performance.now();
+        const step = (now) => {
+            const elapsed = now - startTime;
+            const t = Math.min(1, Math.max(0, elapsed / duration));
+            const eased = 1 - Math.pow(1 - t, 3);
+            onUpdate(from + (to - from) * eased);
+            if (t < 1) {
+                requestAnimationFrame(step);
+            } else {
+                onUpdate(to);
+                if (onComplete) onComplete();
+            }
+        };
+        requestAnimationFrame(step);
+    }
+
+    // ========================================================================
+    // メインループ＆状態更新
+    // ========================================================================
+    loop(now) {
+        const dt = Math.min(0.05, Math.max(0.001, (now - this.lastFrameTime) / 1000));
+        this.lastFrameTime = now;
+        this.update(dt);
+        this.render();
+        requestAnimationFrame((t) => this.loop(t));
+    }
+
+    update(dt) {
+        this.time += dt;
+        const breathRate = 1.6 + (this.bpm - 70) * 0.025;
+        this.breathPhase += dt * breathRate;
+
+        // 懐中電灯の滑らかな追従
+        this.smoothLightX += (this.pointerNormX - this.smoothLightX) * Math.min(1, dt * 12);
+        this.smoothLightY += (this.pointerNormY - this.smoothLightY) * Math.min(1, dt * 12);
+
+        // 減衰エフェクト
+        this.shakeIntensity = Math.max(0, this.shakeIntensity - dt * 55);
+        this.muzzleFlashAlpha = Math.max(0, this.muzzleFlashAlpha - dt * 9);
+        this.recoilProgress = Math.max(0, this.recoilProgress - dt * 4.5);
+        this.doorKnockVibration = Math.max(0, this.doorKnockVibration - dt * 7);
+        this.listenRippleProgress = Math.max(0, this.listenRippleProgress - dt * 0.9);
+        if (this.shellEjectProgress > 0) {
+            this.shellEjectProgress = Math.max(0, this.shellEjectProgress - dt * 1.8);
+        }
+
+        // 心拍数連動サウンド＆レッドビネット
+        if (this.state !== 'TITLE' && this.state !== 'GAMEOVER' && this.bpm >= 110) {
+            const beatInterval = 60 / this.bpm;
+            this.heartbeatTimer += dt;
+            if (this.heartbeatTimer >= beatInterval) {
+                this.heartbeatTimer = 0;
+                this.audio.playHeartbeat(this.bpm);
+                this.panicPulseAlpha = Math.min(0.85, (this.bpm - 105) / 80);
+            }
+        }
+        this.panicPulseAlpha = Math.max(0, this.panicPulseAlpha - dt * 1.4);
+        const panicEl = document.getElementById('panic-vignette');
+        if (panicEl) panicEl.style.opacity = this.panicPulseAlpha.toFixed(3);
+
+        // 空気中の埃パーティクル
+        this.dustParticles.forEach(p => {
+            p.y -= p.speed * dt;
+            p.x += Math.sin(this.time * 0.8 + p.phase) * 0.008 * dt;
+            if (p.y < 0.05) {
+                p.y = 0.95;
+                p.x = Math.random();
+            }
+        });
+    }
+
+    // ========================================================================
+    // 一人称視点 2D Canvas レンダリング
+    // ========================================================================
+    render() {
+        const ctx = this.ctx;
+        const w = this.viewWidth || this.canvas.clientWidth || 360;
+        const h = this.viewHeight || this.canvas.clientHeight || 520;
+
+        ctx.save();
+        ctx.clearRect(0, 0, w, h);
+
+        // 心拍震え・画面シェイク・覗き込みズーム・聞き耳傾き
+        const panicTremor = this.bpm >= 110 ? ((this.bpm - 105) / 75) * 3.8 : 0;
+        const shakeX = (Math.random() - 0.5) * (this.shakeIntensity + panicTremor);
+        const shakeY = (Math.random() - 0.5) * (this.shakeIntensity + panicTremor) + Math.sin(this.breathPhase) * 2.2;
+
+        const zoom = 1 + this.peekZoomProgress * 0.35 + this.retreatTurnProgress * 0.15;
+        const tilt = this.listenTiltProgress * -0.07 + this.retreatTurnProgress * 0.12;
+
+        ctx.translate(w / 2 + shakeX, h / 2 + shakeY);
+        ctx.rotate(tilt);
+        ctx.scale(zoom, zoom);
+        ctx.translate(-w / 2, -h / 2);
+
+        // 1. 暗い石造り廊下の遠近背景
+        this.drawCorridor(ctx, w, h);
+
+        // 2. 扉と部屋の内部
+        this.drawDoorAndRoom(ctx, w, h);
+
+        // 3. 懐中電灯のライティング＆浮遊する埃
+        this.drawFlashlightAndDust(ctx, w, h, panicTremor);
+
+        // 4. 覗き込み時の鍵穴マスク＆聴覚リップル
+        if (this.peekZoomProgress > 0.05) {
+            this.drawKeyholeOverlay(ctx, w, h);
+        }
+        if (this.listenRippleProgress > 0) {
+            this.drawListenRipples(ctx, w, h);
+        }
+
+        // 5. 撤退時の暗転フェード
+        if (this.retreatTurnProgress > 0) {
+            ctx.fillStyle = `rgba(5, 7, 12, ${Math.min(0.95, this.retreatTurnProgress * 1.1)})`;
+            ctx.fillRect(-40, -40, w + 80, h + 80);
+        }
+
+        ctx.restore();
+
+        // 6. 一人称の両腕（左腕ライト・右腕リボルバー）
+        if (this.retreatTurnProgress < 0.65) {
+            this.drawFirstPersonArms(ctx, w, h, panicTremor);
+        }
+    }
+
+    drawCorridor(ctx, w, h) {
+        const bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.45, 20, w * 0.5, h * 0.5, h * 0.8);
+        bgGrad.addColorStop(0, '#18171f');
+        bgGrad.addColorStop(1, '#050507');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, w, h);
+
+        const fx = w * 0.23;
+        const fy = h * 0.13;
+        const fw = w * 0.54;
+        const fh = h * 0.67;
+
+        // 左右の壁
+        ctx.fillStyle = '#0e0d12';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(fx, fy);
+        ctx.lineTo(fx, fy + fh);
+        ctx.lineTo(0, h);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(w, 0);
+        ctx.lineTo(fx + fw, fy);
+        ctx.lineTo(fx + fw, fy + fh);
+        ctx.lineTo(w, h);
+        ctx.closePath();
+        ctx.fill();
+
+        // 床面（湿った石畳の反射）
+        const floorGrad = ctx.createLinearGradient(0, fy + fh, 0, h);
+        floorGrad.addColorStop(0, '#0a090d');
+        floorGrad.addColorStop(1, '#14131a');
+        ctx.fillStyle = floorGrad;
+        ctx.beginPath();
+        ctx.moveTo(fx, fy + fh);
+        ctx.lineTo(fx + fw, fy + fh);
+        ctx.lineTo(w, h);
+        ctx.lineTo(0, h);
+        ctx.closePath();
+        ctx.fill();
+
+        // 遠近ライン
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(fx - 6, fy - 6, fw + 12, fh + 6);
+    }
+
+    drawDoorAndRoom(ctx, w, h) {
+        const dx = w * 0.24;
+        const dy = h * 0.14;
+        const dw = w * 0.52;
+        const dh = h * 0.66;
+
+        // 重厚な石のドア枠
+        ctx.fillStyle = '#1b1921';
+        ctx.fillRect(dx - 10, dy - 10, dw + 20, dh + 10);
+
+        // ドア奥の闇空間
+        ctx.fillStyle = '#030305';
+        ctx.fillRect(dx, dy, dw, dh);
+
+        const variantId = this.room ? this.room.variant.id : 'wood';
+        const baseOpen = variantId === 'ajar' ? 0.09 : 0;
+        const openAmt = Math.min(1, Math.max(baseOpen, this.doorOpenProgress));
+
+        // 部屋の中身描画（ドアが開いている時、または隙間・覗き込み時）
+        if (this.room && (openAmt > 0.03 || this.peekZoomProgress > 0.1)) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(dx, dy, dw, dh);
+            ctx.clip();
+
+            if (this.room.type === 'treasure') {
+                this.drawChestInRoom(ctx, dx + dw * 0.5, dy + dh * 0.78, dw * 0.44);
+            } else if (this.room.type === 'monster') {
+                this.drawMonsterInRoom(ctx, dx + dw * 0.5, dy + dh * 0.56, dw, dh);
+            }
+            ctx.restore();
+        }
+
+        // 扉本体（左ヒンジで奥へ開く遠近表現）
+        if (openAmt < 0.98) {
+            const vibX = Math.sin(this.time * 65) * this.doorKnockVibration * 3.5;
+            const visibleW = dw * (1 - openAmt * 0.88);
+            const skewY = openAmt * 18;
+
+            ctx.save();
+            ctx.translate(dx + vibX, dy);
+
+            // 扉ベース色
+            let baseColor = '#2a1c14';
+            let trimColor = '#1c120c';
+            if (variantId === 'iron') {
+                baseColor = '#23272b';
+                trimColor = '#16191c';
+            } else if (variantId === 'scratched') {
+                baseColor = '#241712';
+                trimColor = '#140c09';
+            }
+
+            ctx.fillStyle = baseColor;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(visibleW, skewY);
+            ctx.lineTo(visibleW, dh - skewY * 0.5);
+            ctx.lineTo(0, dh);
+            ctx.closePath();
+            ctx.fill();
+
+            // 装飾パネル枠
+            ctx.strokeStyle = trimColor;
+            ctx.lineWidth = 2;
+            ctx.strokeRect(visibleW * 0.14, dh * 0.1, visibleW * 0.72, dh * 0.34);
+            ctx.strokeRect(visibleW * 0.14, dh * 0.52, visibleW * 0.72, dh * 0.36);
+
+            // 鉄扉のリベット
+            if (variantId === 'iron') {
+                ctx.fillStyle = '#484e54';
+                for (let ry = 0.08; ry <= 0.92; ry += 0.21) {
+                    ctx.beginPath();
+                    ctx.arc(visibleW * 0.1, dh * ry, 2.2, 0, Math.PI * 2);
+                    ctx.arc(visibleW * 0.9, dh * ry, 2.2, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            // 引っかき傷
+            if (variantId === 'scratched') {
+                ctx.strokeStyle = '#5c3a2e';
+                ctx.lineWidth = 2;
+                for (let s = 0; s < 4; s++) {
+                    ctx.beginPath();
+                    ctx.moveTo(visibleW * (0.28 + s * 0.11), dh * 0.28);
+                    ctx.lineTo(visibleW * (0.22 + s * 0.11), dh * 0.58);
+                    ctx.stroke();
+                }
+            }
+
+            // ドアノブ＆鍵穴
+            if (visibleW > 24) {
+                const knobX = visibleW * 0.84;
+                const knobY = dh * 0.52;
+                ctx.fillStyle = variantId === 'iron' ? '#6d757d' : '#b89446';
+                ctx.beginPath();
+                ctx.arc(knobX, knobY, 5.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#050507';
+                ctx.beginPath();
+                ctx.arc(knobX, knobY + 14, 2.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillRect(knobX - 1.3, knobY + 14, 2.6, 6);
+            }
+
+            // 撃ち抜いた弾痕
+            this.bulletHoles.forEach(bh => {
+                const hx = visibleW * 0.5 + bh.x * (1 - openAmt * 0.8);
+                const hy = dh * 0.48 + bh.y;
+                ctx.fillStyle = '#040405';
+                ctx.beginPath();
+                ctx.arc(hx, hy, 4.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#6b5344';
+                ctx.lineWidth = 1.2;
+                ctx.stroke();
+            });
+
+            ctx.restore();
+        }
+
+        // チュートリアル1段階目：扉タップ誘導リング
+        if (this.room && this.room.isTutorial && this.tutorialStep === 1 && this.tapHintAlpha > 0) {
+            const pulse = 0.5 + 0.5 * Math.sin(this.time * 4.5);
+            ctx.save();
+            ctx.strokeStyle = `rgba(235, 208, 124, ${0.4 + pulse * 0.5})`;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(dx + dw * 0.5, dy + dh * 0.45, 20 + pulse * 10, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.fillStyle = 'rgba(235, 208, 124, 0.92)';
+            ctx.font = 'bold 12px "Noto Serif JP", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('TAP TO KNOCK', dx + dw * 0.5, dy + dh * 0.45 + 42);
+            ctx.restore();
+        }
+    }
+
+    drawChestInRoom(ctx, cx, cy, cw) {
+        const ch = cw * 0.65;
+        if (this.room.treasureBroken) {
+            ctx.fillStyle = '#3b2618';
+            ctx.fillRect(cx - cw * 0.45, cy - 8, cw * 0.35, 8);
+            ctx.fillRect(cx + cw * 0.05, cy - 11, cw * 0.4, 11);
+            return;
+        }
+
+        // 宝箱本体
+        ctx.fillStyle = '#4a2e1b';
+        ctx.fillRect(cx - cw * 0.5, cy - ch * 0.65, cw, ch * 0.65);
+        ctx.strokeStyle = '#9c7a34';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(cx - cw * 0.5, cy - ch * 0.65, cw, ch * 0.65);
+
+        // 蓋の開閉
+        const lidLift = this.chestOpenProgress * ch * 0.42;
+        if (this.chestOpenProgress > 0.1) {
+            const glow = ctx.createRadialGradient(cx, cy - ch * 0.65, 2, cx, cy - ch * 0.65, cw * 0.65);
+            glow.addColorStop(0, `rgba(255, 220, 120, ${this.chestOpenProgress * 0.85})`);
+            glow.addColorStop(1, 'rgba(255, 220, 120, 0)');
+            ctx.fillStyle = glow;
+            ctx.fillRect(cx - cw, cy - ch * 1.4, cw * 2, ch * 1.4);
+        }
+
+        ctx.fillStyle = '#5c3922';
+        ctx.fillRect(cx - cw * 0.52, cy - ch - lidLift, cw * 1.04, ch * 0.38);
+        ctx.strokeStyle = '#b89242';
+        ctx.strokeRect(cx - cw * 0.52, cy - ch - lidLift, cw * 1.04, ch * 0.38);
+    }
+
+    drawMonsterInRoom(ctx, cx, cy, dw, dh) {
+        if (this.room.monsterDefeated) {
+            ctx.fillStyle = 'rgba(25, 22, 32, 0.7)';
+            ctx.beginPath();
+            ctx.ellipse(cx, cy + dh * 0.34, dw * 0.36, 12, 0, 0, Math.PI * 2);
+            ctx.fill();
+            return;
+        }
+
+        const scale = 1 + this.monsterJumpscareProgress * 1.35;
+        ctx.save();
+        ctx.translate(cx, cy - this.monsterJumpscareProgress * 30);
+        ctx.scale(scale, scale);
+
+        // 不定形の漆黒シルエット
+        ctx.fillStyle = '#07060a';
+        ctx.beginPath();
+        ctx.ellipse(0, 10, dw * 0.26, dh * 0.34, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 異形の細長い腕
+        ctx.strokeStyle = '#09080d';
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(-dw * 0.18, -10);
+        ctx.lineTo(-dw * 0.34, dh * 0.25);
+        ctx.moveTo(dw * 0.18, -10);
+        ctx.lineTo(dw * 0.34, dh * 0.25);
+        ctx.stroke();
+
+        // 禍々しい赤い双眸
+        ctx.fillStyle = '#ff2a2a';
+        ctx.shadowColor = '#ff0000';
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.arc(-11, -38, 3.6, 0, Math.PI * 2);
+        ctx.arc(11, -38, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        ctx.restore();
+    }
+
+    drawFlashlightAndDust(ctx, w, h, panicTremor) {
+        const lx = w * this.smoothLightX + Math.sin(this.time * 19) * panicTremor * 1.4;
+        const ly = h * this.smoothLightY + Math.cos(this.time * 17) * panicTremor * 1.4;
+
+        // バッテリー残量に応じた照射半径と明滅
+        let batRatio = this.battery / 100;
+        let flicker = 1.0;
+        if (this.battery <= 0) {
+            batRatio = 0.04;
+            flicker = 0.12;
+        } else if (this.battery <= 30) {
+            flicker = Math.sin(this.time * 31) > 0.75 ? 0.55 : 0.92;
+        }
+
+        const radius = Math.max(48, Math.min(w, h) * (0.16 + batRatio * 0.42));
+
+        // 懐中電灯スポット内の埃パーティクル
+        this.dustParticles.forEach(p => {
+            const px = p.x * w;
+            const py = p.y * h;
+            const dist = Math.hypot(px - lx, py - ly);
+            if (dist < radius * 0.85 && this.battery > 0) {
+                const alpha = (1 - dist / (radius * 0.85)) * 0.35 * flicker;
+                ctx.fillStyle = `rgba(245, 238, 215, ${alpha.toFixed(3)})`;
+                ctx.beginPath();
+                ctx.arc(px, py, p.r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        });
+
+        // 暗闇マスク（スポットライト外周を暗く落とす）
+        const darkGrad = ctx.createRadialGradient(lx, ly, radius * 0.22, lx, ly, radius * 1.35);
+        darkGrad.addColorStop(0, `rgba(255, 246, 220, ${(0.07 * flicker).toFixed(3)})`);
+        darkGrad.addColorStop(0.55, 'rgba(5, 5, 8, 0.55)');
+        darkGrad.addColorStop(1, 'rgba(2, 2, 4, 0.92)');
+
+        ctx.fillStyle = darkGrad;
+        ctx.fillRect(-30, -30, w + 60, h + 60);
+    }
+
+    drawKeyholeOverlay(ctx, w, h) {
+        const alpha = Math.min(0.95, this.peekZoomProgress * 1.1);
+        ctx.save();
+        ctx.fillStyle = `rgba(2, 2, 4, ${alpha})`;
+        ctx.beginPath();
+        ctx.rect(0, 0, w, h);
+        // 鍵穴のくり抜きパス
+        ctx.arc(w * 0.5, h * 0.44, 34, 0, Math.PI * 2, true);
+        ctx.fill();
+
+        // 鍵穴内の曖昧な視覚イメージ
+        const visual = this.room ? this.room.peekClue.visual : 'empty';
+        if (this.battery > 0 && !this.room.monsterDefeated) {
+            if (visual === 'shadow_figure' || visual === 'silhouette_low') {
+                ctx.fillStyle = 'rgba(12, 10, 16, 0.92)';
+                ctx.beginPath();
+                ctx.ellipse(w * 0.5, visual === 'shadow_figure' ? h * 0.45 : h * 0.49, 14, 24, 0, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (visual === 'glint' || visual === 'glint_low') {
+                const gy = visual === 'glint' ? h * 0.43 : h * 0.48;
+                ctx.fillStyle = visual === 'glint' ? '#ff4d4d' : '#ebd07c';
+                ctx.beginPath();
+                ctx.arc(w * 0.5 - 6, gy, 2, 0, Math.PI * 2);
+                ctx.arc(w * 0.5 + 6, gy, 2, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (visual === 'chest_hint') {
+                ctx.strokeStyle = 'rgba(201, 163, 78, 0.6)';
+                ctx.strokeRect(w * 0.5 - 14, h * 0.44, 28, 16);
+            }
+        }
+        ctx.restore();
+    }
+
+    drawListenRipples(ctx, w, h) {
+        const cx = w * 0.5;
+        const cy = h * 0.46;
+        ctx.save();
+        for (let i = 0; i < 3; i++) {
+            const p = (1 - this.listenRippleProgress + i * 0.22) % 1;
+            ctx.strokeStyle = `rgba(143, 193, 227, ${(1 - p) * 0.35})`;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(cx, cy, 24 + p * 95, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
+
+    drawFirstPersonArms(ctx, w, h, panicTremor) {
+        const swayX = Math.cos(this.breathPhase * 0.5) * 4 + (Math.random() - 0.5) * panicTremor;
+        const swayY = Math.sin(this.breathPhase) * 3.5 + (Math.random() - 0.5) * panicTremor;
+
+        // --- 左腕：懐中電灯 ---
+        ctx.save();
+        const knockForward = this.knockArmProgress * 46;
+        ctx.translate(w * 0.16 + swayX + knockForward * 0.7, h * 0.94 + swayY - knockForward);
+        ctx.rotate(-0.28 + this.knockArmProgress * 0.25);
+
+        // 袖・前腕
+        ctx.fillStyle = '#191b22';
+        ctx.beginPath();
+        ctx.roundRect(-24, -55, 44, 130, 14);
+        ctx.fill();
+
+        // 懐中電灯ボディ
+        ctx.fillStyle = '#363a45';
+        ctx.fillRect(-13, -84, 22, 36);
+        ctx.fillStyle = '#525866';
+        ctx.fillRect(-16, -94, 28, 12);
+        // レンズ光
+        if (this.battery > 0) {
+            ctx.fillStyle = 'rgba(255, 244, 200, 0.85)';
+            ctx.fillRect(-13, -96, 22, 3);
+        }
+        ctx.restore();
+
+        // --- 右腕：銀色のリボルバー拳銃 ---
+        ctx.save();
+        const recoilKickY = this.recoilProgress * 26;
+        const recoilAngle = this.recoilProgress * 0.32;
+        const reachY = this.handReachProgress * 24;
+        ctx.translate(w * 0.82 + swayX, h * 0.95 + swayY + recoilKickY + reachY);
+        ctx.rotate(0.24 + recoilAngle);
+
+        // 袖・手首
+        ctx.fillStyle = '#191b22';
+        ctx.beginPath();
+        ctx.roundRect(-22, -48, 46, 130, 14);
+        ctx.fill();
+
+        // 木目グリップ
+        ctx.fillStyle = '#4a2b18';
+        ctx.beginPath();
+        ctx.roundRect(-14, -66, 24, 34, 6);
+        ctx.fill();
+
+        // リボルバー・シリンダー＆バレル
+        ctx.fillStyle = '#8b939e';
+        ctx.fillRect(-12, -92, 20, 28);
+        ctx.fillStyle = '#aeb6c2';
+        ctx.fillRect(-8, -124, 12, 34);
+        // 銃口ハイライト
+        ctx.fillStyle = '#dfe5ed';
+        ctx.fillRect(-6, -126, 8, 4);
+
+        // マズルフラッシュ
+        if (this.muzzleFlashAlpha > 0.05) {
+            ctx.save();
+            ctx.translate(-2, -134);
+            ctx.fillStyle = `rgba(255, 225, 130, ${this.muzzleFlashAlpha})`;
+            ctx.beginPath();
+            for (let i = 0; i < 8; i++) {
+                const ang = (i * Math.PI) / 4;
+                const r = i % 2 === 0 ? 34 : 12;
+                ctx.lineTo(Math.cos(ang) * r, Math.sin(ang) * r);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        }
+        ctx.restore();
+
+        // 空薬莢の排莢アニメーション
+        if (this.shellEjectProgress > 0) {
+            const p = 1 - this.shellEjectProgress;
+            const sx = w * 0.8 + p * 55;
+            const sy = h * 0.72 - Math.sin(p * Math.PI) * 45 + p * 60;
+            ctx.save();
+            ctx.translate(sx, sy);
+            ctx.rotate(p * 9);
+            ctx.fillStyle = '#d4af37';
+            ctx.fillRect(-3, -6, 6, 12);
+            ctx.restore();
+        }
+    }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+    window.game = new DarkDoorGame();
+});
+</script>
+</body>
+</html>
